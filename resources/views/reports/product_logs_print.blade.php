@@ -79,7 +79,7 @@
             </div>
             <div class="text-end">
                 <h4 class="fw-bold mb-0 text-uppercase">Product Log Audit</h4>
-                <span class="font-monospace opacity-75">Generated: {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</span>
+                <span class="font-monospace opacity-75">Generated: {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST</span>
             </div>
         </div>
 
@@ -110,7 +110,7 @@
                 <thead class="table-light">
                     <tr>
                         <th style="width: 40px;">#</th>
-                        <th style="width: 110px;">Date & Time</th>
+                        <th style="width: 135px;">Date & Time (IST)</th>
                         <th style="width: 80px;">Action</th>
                         <th>Product Details</th>
                         <th style="width: 140px;">Performed By</th>
@@ -122,7 +122,7 @@
                         <tr>
                             <td class="text-center fw-bold text-muted">{{ $index + 1 }}</td>
                             <td class="font-monospace small">
-                                {{ $log->created_at ? $log->created_at->format('d-m-Y H:i') : 'N/A' }}
+                                {{ $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
                             </td>
                             <td>
                                 @if($log->action === 'create')

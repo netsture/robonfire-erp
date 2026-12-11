@@ -197,7 +197,7 @@
                     @endif
                     <th>
                         <a href="{{ route('projects.expenses.index', array_merge(request()->query(), ['sort_by' => 'created_at', 'sort_order' => request('sort_by') === 'created_at' && request('sort_order', 'asc') === 'asc' ? 'desc' : 'asc'])) }}" class="text-dark text-decoration-none d-inline-flex align-items-center">
-                            Created Date
+                            Created Date/Time
                             @if(request('sort_by') === 'created_at')
                                 <i class="bi bi-arrow-{{ request('sort_order', 'asc') === 'asc' ? 'up' : 'down' }} text-primary ms-1"></i>
                             @else
@@ -264,7 +264,15 @@
                                 <span class="badge bg-light text-dark border">{{ $expense->project->firm->name ?? 'N/A' }}</span>
                             </td>
                         @endif
-                        <td class="small text-muted font-monospace">{{ $expense->created_at ? $expense->created_at->format('d-m-Y') : 'N/A' }}</td>
+                        <td>
+                            @if($expense->created_at)
+                                <div class="small fw-semibold text-dark font-monospace">
+                                    {{ $expense->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') }}
+                                </div>
+                            @else
+                                <span class="text-muted small">N/A</span>
+                            @endif
+                        </td>
                         <td class="text-end pe-4 no-print">
                             <div class="d-flex align-items-center justify-content-end gap-1">
                                 <a href="{{ route('projects.show', ['project' => $expense->project, 'tab' => 'expenses']) }}" class="btn btn-sm btn-light border text-dark" title="View Project Details">

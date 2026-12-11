@@ -79,7 +79,7 @@
             </div>
             <div class="text-end">
                 <h4 class="fw-bold mb-0 text-uppercase">User Activity Audit</h4>
-                <span class="font-monospace opacity-75">Generated : {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</span>
+                <span class="font-monospace opacity-75">Generated : {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST</span>
             </div>
         </div>
 
@@ -108,7 +108,7 @@
             <thead class="table-light">
                 <tr>
                     <th class="text-center" style="width: 35px;">#</th>
-                    <th class="text-center">Date</th>
+                    <th class="text-center" style="width: 125px;">Date & Time (IST)</th>
                     <th>Entry Type</th>
                     <th>Ref / Invoice No</th>
                     <th>Party / Contact</th>
@@ -121,7 +121,7 @@
                 @forelse($entriesLedger as $index => $item)
                     <tr>
                         <td class="text-center fw-bold">{{ $index + 1 }}</td>
-                        <td class="text-center font-monospace">{{ \Carbon\Carbon::parse($item['raw_date'])->format('d-m-Y') }}</td>
+                        <td class="text-center font-monospace">{{ $item['raw_date'] ? \Carbon\Carbon::parse($item['raw_date'])->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}</td>
                         <td>
                             <span class="badge {{ $item['badge_class'] ?? '' }} px-2 py-1 fw-semibold">
                                 {{ $item['entry_type'] }}

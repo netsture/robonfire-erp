@@ -42,7 +42,7 @@
     @else
         <h6 class="fw-bold text-dark mt-2 mb-0">All System Users</h6>
     @endif
-    <span class="small text-muted font-monospace">Generated on: {{ now()->format('d-m-Y, h:i A') }}</span>
+    <span class="small text-muted font-monospace">Generated on: {{ now()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') }}</span>
     <hr class="my-3">
 </div>
 
@@ -190,7 +190,7 @@
                     <th class="ps-4">
                         @php $nextOrder = ($sort === 'raw_date' && $order === 'asc') ? 'desc' : 'asc'; @endphp
                         <a href="{{ route('reports.user-activity', array_merge(request()->query(), ['sort_by' => 'raw_date', 'sort_order' => $nextOrder])) }}" class="text-dark text-decoration-none d-inline-flex align-items-center">
-                            Date
+                            Date & Time
                             @if($sort === 'raw_date')
                                 <i class="bi bi-arrow-{{ $order === 'asc' ? 'up' : 'down' }} ms-1"></i>
                             @else
@@ -280,8 +280,11 @@
             <tbody>
                 @forelse($entriesLedger as $row)
                     <tr>
-                        <td class="ps-4 small font-monospace fw-medium text-dark">
-                            {{ \Carbon\Carbon::parse($row['raw_date'])->format('d-m-Y') }}
+                        <td class="ps-4">
+                            @php $dtIst = $row['raw_date'] ? \Carbon\Carbon::parse($row['raw_date'])->timezone('Asia/Kolkata') : null; @endphp
+                            <div class="fw-semibold text-dark font-monospace small">
+                                {{ $dtIst ? $dtIst->format('d-m-Y, h:i A') : 'N/A' }}
+                            </div>
                         </td>
                         <td>
                             <span class="badge {{ $row['badge_class'] }} rounded-pill px-3 py-1 fw-semibold">

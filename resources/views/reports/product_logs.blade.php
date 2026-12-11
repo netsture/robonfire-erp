@@ -19,7 +19,7 @@
 <div class="d-none d-print-block mb-4 text-center">
     <h3 class="fw-bold font-outfit mb-1">{{ auth()->user()->firm->name ?? 'ERP Solution' }}</h3>
     <h5 class="text-muted font-outfit mb-0">Product Activity & Change Audit Trail Report</h5>
-    <span class="small text-muted font-monospace">Generated on: {{ now()->format('d M Y, h:i A') }}</span>
+    <span class="small text-muted font-monospace">Generated on: {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</span>
     <hr class="my-3">
 </div>
 
@@ -152,10 +152,7 @@
                         <td class="ps-4 fw-bold text-muted">{{ $logs->firstItem() + $index }}</td>
                         <td>
                             <div class="fw-semibold text-dark font-monospace small">
-                                {{ $log->created_at ? $log->created_at->format('d-m-Y, h:i A') : 'N/A' }}
-                            </div>
-                            <div class="text-muted small">
-                                {{ $log->created_at ? $log->created_at->diffForHumans() : '' }}
+                                {{ $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
                             </div>
                         </td>
                         <td>
@@ -250,7 +247,7 @@
                                                 <i class="bi bi-journal-check text-primary fs-5"></i>
                                                 <div>
                                                     <h5 class="modal-title fw-bold font-outfit text-dark mb-0">Product Log Details #{{ $log->id }}</h5>
-                                                    <div class="small text-muted font-monospace">{{ $log->created_at ? $log->created_at->format('d-m-Y, h:i A') : '' }}</div>
+                                                    <div class="small text-muted font-monospace">{{ $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : '' }}</div>
                                                 </div>
                                             </div>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>

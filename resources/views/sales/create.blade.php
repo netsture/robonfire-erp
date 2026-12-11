@@ -105,7 +105,7 @@
                     <table class="table table-bordered align-middle" id="itemsTable">
                         <thead class="table-light">
                             <tr>
-                                <th style="min-width: 180px;">Category <span class="text-danger">*</span></th>
+                                <th style="min-width: 200px;">Category <span class="text-danger">*</span></th>
                                 <th style="min-width: 270px;">Product Item <br>(Brand) / Unique ID</th>
                                 <th style="min-width: 100px;">HSN Code</th>
                                 <th style="min-width: 60px;">Type</th>
@@ -411,12 +411,50 @@
             }
         }
 
+        function initCategoryTomSelect(catSelect) {
+            if (!catSelect || catSelect.tomselect) return catSelect ? catSelect.tomselect : null;
+
+            const row = catSelect.closest('.item-row');
+            const initialVal = catSelect.value || '';
+
+            // Disarm native HTML5 validation on hidden select
+            catSelect.required = false;
+
+            const ts = new TomSelect(catSelect, {
+                create: false,
+                placeholder: 'Search Category...',
+                plugins: ['dropdown_input'],
+                dropdownParent: 'body',
+                maxOptions: null,
+                closeAfterSelect: true,
+                sortField: {
+                    field: 'text',
+                    direction: 'asc'
+                },
+                onChange: function(value) {
+                    const optData = this.options[value];
+                    syncSelectOption(catSelect, value, optData ? optData.text : value);
+                    if (row) {
+                        filterProductsInRow(row);
+                    }
+                }
+            });
+
+            if (initialVal) {
+                const optData = ts.options[initialVal];
+                syncSelectOption(catSelect, initialVal, optData ? optData.text : initialVal);
+            }
+
+            return ts;
+        }
+
         function initProductTomSelect(prodSelect) {
             if (!prodSelect || prodSelect.tomselect) return prodSelect ? prodSelect.tomselect : null;
 
             const row = prodSelect.closest('.item-row');
             const catSelect = row ? row.querySelector('.category-select') : null;
-            const selectedCatId = catSelect ? catSelect.value : '';
+            const catTs = catSelect ? catSelect.tomselect : null;
+            const selectedCatId = catTs ? catTs.getValue() : (catSelect ? catSelect.value : '');
             const initialVal = prodSelect.value || '';
 
             // Disarm native HTML5 validation on hidden select
@@ -489,7 +527,8 @@
             const prodSelect = row.querySelector('.product-select');
             if (!catSelect || !prodSelect) return;
 
-            const selectedCatId = catSelect.value;
+            const catTs = catSelect.tomselect;
+            const selectedCatId = catTs ? catTs.getValue() : catSelect.value;
             const ts = prodSelect.tomselect;
 
             if (ts) {
@@ -533,9 +572,17 @@
             if (prodId && productsMap[prodId]) {
                 const prod = productsMap[prodId];
                 const catSelect = row.querySelector('.category-select');
+                const catTs = catSelect ? catSelect.tomselect : null;
+                const currentCatVal = catTs ? catTs.getValue() : (catSelect ? catSelect.value : '');
 
-                if (catSelect && prod.category_id && catSelect.value !== prod.category_id) {
-                    catSelect.value = prod.category_id;
+                if (catSelect && prod.category_id && currentCatVal !== prod.category_id) {
+                    if (catTs) {
+                        catTs.setValue(prod.category_id, true);
+                        const catOpt = catTs.options[prod.category_id];
+                        syncSelectOption(catSelect, prod.category_id, catOpt ? catOpt.text : prod.category_id);
+                    } else {
+                        catSelect.value = prod.category_id;
+                    }
                 }
 
                 syncSelectOption(prodSelect, prodId, prod.text);
@@ -598,6 +645,11 @@
             `;
             container.appendChild(newRow);
 
+            const newCatSelect = newRow.querySelector('.category-select');
+            if (newCatSelect) {
+                initCategoryTomSelect(newCatSelect);
+            }
+
             const newProdSelect = newRow.querySelector('.product-select');
             if (newProdSelect) {
                 initProductTomSelect(newProdSelect);
@@ -611,9 +663,7 @@
             const row = e.target.closest('.item-row');
             if (!row) return;
 
-            if (e.target.classList.contains('category-select')) {
-                filterProductsInRow(row);
-            } else if (e.target.classList.contains('price-input')) {
+            if (e.target.classList.contains('price-input')) {
                 const val = parseFloat(e.target.value);
                 if (e.target.value !== '' && (isNaN(val) || val <= 0)) {
                     alert('Selling Price (₹) value cannot be 0. Please enter a valid selling price.');
@@ -629,6 +679,10 @@
                 const rows = document.querySelectorAll('.item-row');
                 if (rows.length > 1) {
                     const rowToRemove = e.target.closest('.item-row');
+                    const catSelect = rowToRemove.querySelector('.category-select');
+                    if (catSelect && catSelect.tomselect) {
+                        catSelect.tomselect.destroy();
+                    }
                     const prodSelect = rowToRemove.querySelector('.product-select');
                     if (prodSelect && prodSelect.tomselect) {
                         prodSelect.tomselect.destroy();
@@ -777,6 +831,9 @@
         }
 
         // Initialize TomSelect on initial rows
+        document.querySelectorAll('.item-row .category-select').forEach(selectEl => {
+            initCategoryTomSelect(selectEl);
+        });
         document.querySelectorAll('.item-row .product-select').forEach(selectEl => {
             initProductTomSelect(selectEl);
         });

@@ -805,8 +805,14 @@ class ReportController extends Controller
         if ($selectedUserId) {
             $adjQuery->where('user_id', $selectedUserId);
         }
-        if ($startDate) $adjQuery->whereDate('created_at', '>=', $startDate);
-        if ($endDate) $adjQuery->whereDate('created_at', '<=', $endDate);
+        if ($startDate) {
+            $startUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Kolkata')->startOfDay()->utc();
+            $adjQuery->where('created_at', '>=', $startUtc);
+        }
+        if ($endDate) {
+            $endUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Kolkata')->endOfDay()->utc();
+            $adjQuery->where('created_at', '<=', $endUtc);
+        }
 
         $adjustments = $adjQuery->get();
 
@@ -838,7 +844,7 @@ class ReportController extends Controller
             }
 
             $entriesLedger->push([
-                'raw_date' => $p->purchase_date ?? $p->created_at,
+                'raw_date' => $p->created_at ?? $p->purchase_date,
                 'entry_type' => 'Purchase',
                 'badge_class' => 'bg-primary text-white',
                 'ref_no' => $p->invoice_number,
@@ -861,7 +867,7 @@ class ReportController extends Controller
             }
 
             $entriesLedger->push([
-                'raw_date' => $s->sale_date ?? $s->created_at,
+                'raw_date' => $s->created_at ?? $s->sale_date,
                 'entry_type' => 'Sale',
                 'badge_class' => 'bg-success text-white',
                 'ref_no' => $s->invoice_number,
@@ -884,7 +890,7 @@ class ReportController extends Controller
             }
 
             $entriesLedger->push([
-                'raw_date' => $r->return_date ?? $r->created_at,
+                'raw_date' => $r->created_at ?? $r->return_date,
                 'entry_type' => 'Returnable',
                 'badge_class' => 'bg-warning text-dark',
                 'ref_no' => $r->return_number,
@@ -1419,8 +1425,14 @@ class ReportController extends Controller
         if ($selectedUserId) {
             $adjQuery->where('user_id', $selectedUserId);
         }
-        if ($startDate) $adjQuery->whereDate('created_at', '>=', $startDate);
-        if ($endDate) $adjQuery->whereDate('created_at', '<=', $endDate);
+        if ($startDate) {
+            $startUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Kolkata')->startOfDay()->utc();
+            $adjQuery->where('created_at', '>=', $startUtc);
+        }
+        if ($endDate) {
+            $endUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Kolkata')->endOfDay()->utc();
+            $adjQuery->where('created_at', '<=', $endUtc);
+        }
 
         $adjustments = $adjQuery->get();
 
@@ -1440,7 +1452,7 @@ class ReportController extends Controller
                 $prodNames .= ' +' . ($p->items->count() - 2) . ' more';
             }
             $entriesLedger->push([
-                'raw_date' => $p->purchase_date ?? $p->created_at,
+                'raw_date' => $p->created_at ?? $p->purchase_date,
                 'entry_type' => 'Purchase',
                 'badge_class' => 'bg-primary text-white',
                 'ref_no' => $p->invoice_number,
@@ -1459,7 +1471,7 @@ class ReportController extends Controller
                 $prodNames .= ' +' . ($s->items->count() - 2) . ' more';
             }
             $entriesLedger->push([
-                'raw_date' => $s->sale_date ?? $s->created_at,
+                'raw_date' => $s->created_at ?? $s->sale_date,
                 'entry_type' => 'Sale',
                 'badge_class' => 'bg-success text-white',
                 'ref_no' => $s->invoice_number,
@@ -1478,7 +1490,7 @@ class ReportController extends Controller
                 $prodNames .= ' +' . ($r->items->count() - 2) . ' more';
             }
             $entriesLedger->push([
-                'raw_date' => $r->return_date ?? $r->created_at,
+                'raw_date' => $r->created_at ?? $r->return_date,
                 'entry_type' => 'Returnable',
                 'badge_class' => 'bg-warning text-dark',
                 'ref_no' => $r->return_number,
@@ -1548,14 +1560,16 @@ class ReportController extends Controller
         if ($request->filled('start_date')) {
             $startDate = $this->parseDateInput($request->start_date);
             if ($startDate) {
-                $query->whereDate('created_at', '>=', $startDate);
+                $startUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Kolkata')->startOfDay()->utc();
+                $query->where('created_at', '>=', $startUtc);
             }
         }
 
         if ($request->filled('end_date')) {
             $endDate = $this->parseDateInput($request->end_date);
             if ($endDate) {
-                $query->whereDate('created_at', '<=', $endDate);
+                $endUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Kolkata')->endOfDay()->utc();
+                $query->where('created_at', '<=', $endUtc);
             }
         }
 
@@ -1639,14 +1653,16 @@ class ReportController extends Controller
         if ($request->filled('start_date')) {
             $startDate = $this->parseDateInput($request->start_date);
             if ($startDate) {
-                $query->whereDate('created_at', '>=', $startDate);
+                $startUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Kolkata')->startOfDay()->utc();
+                $query->where('created_at', '>=', $startUtc);
             }
         }
 
         if ($request->filled('end_date')) {
             $endDate = $this->parseDateInput($request->end_date);
             if ($endDate) {
-                $query->whereDate('created_at', '<=', $endDate);
+                $endUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Kolkata')->endOfDay()->utc();
+                $query->where('created_at', '<=', $endUtc);
             }
         }
 
@@ -1709,14 +1725,16 @@ class ReportController extends Controller
         if ($request->filled('start_date')) {
             $startDate = $this->parseDateInput($request->start_date);
             if ($startDate) {
-                $query->whereDate('created_at', '>=', $startDate);
+                $startUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Kolkata')->startOfDay()->utc();
+                $query->where('created_at', '>=', $startUtc);
             }
         }
 
         if ($request->filled('end_date')) {
             $endDate = $this->parseDateInput($request->end_date);
             if ($endDate) {
-                $query->whereDate('created_at', '<=', $endDate);
+                $endUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Kolkata')->endOfDay()->utc();
+                $query->where('created_at', '<=', $endUtc);
             }
         }
 
@@ -1809,14 +1827,16 @@ class ReportController extends Controller
         if ($request->filled('start_date')) {
             $startDate = $this->parseDateInput($request->start_date);
             if ($startDate) {
-                $query->whereDate('created_at', '>=', $startDate);
+                $startUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $startDate, 'Asia/Kolkata')->startOfDay()->utc();
+                $query->where('created_at', '>=', $startUtc);
             }
         }
 
         if ($request->filled('end_date')) {
             $endDate = $this->parseDateInput($request->end_date);
             if ($endDate) {
-                $query->whereDate('created_at', '<=', $endDate);
+                $endUtc = \Carbon\Carbon::createFromFormat('Y-m-d', $endDate, 'Asia/Kolkata')->endOfDay()->utc();
+                $query->where('created_at', '<=', $endUtc);
             }
         }
 

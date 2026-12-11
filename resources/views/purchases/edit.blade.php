@@ -95,7 +95,7 @@
                     <table class="table table-bordered align-middle" id="itemsTable">
                         <thead class="table-light">
                             <tr>
-                                <th style="min-width: 180px;">Category <span class="text-danger">*</span></th>
+                                <th style="min-width: 200px;">Category <span class="text-danger">*</span></th>
                                 <th style="min-width: 270px;">Product Item <br>(Brand) / Unique ID</th>
                                 <th style="min-width: 100px;">HSN Code</th>
                                 <th style="min-width: 60px;">Type</th>
@@ -281,12 +281,49 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    function initCategoryTomSelect(catSelect) {
+        if (!catSelect || catSelect.tomselect) return catSelect ? catSelect.tomselect : null;
+
+        const row = catSelect.closest('.item-row');
+        const initialVal = catSelect.value || '';
+
+        catSelect.required = false;
+
+        const ts = new TomSelect(catSelect, {
+            create: false,
+            placeholder: 'Search Category...',
+            plugins: ['dropdown_input'],
+            dropdownParent: 'body',
+            maxOptions: null,
+            closeAfterSelect: true,
+            sortField: {
+                field: 'text',
+                direction: 'asc'
+            },
+            onChange: function(value) {
+                const optData = this.options[value];
+                syncSelectOption(catSelect, value, optData ? optData.text : value);
+                if (row) {
+                    filterProductsInRow(row);
+                }
+            }
+        });
+
+        if (initialVal) {
+            const optData = ts.options[initialVal];
+            syncSelectOption(catSelect, initialVal, optData ? optData.text : initialVal);
+        }
+
+        return ts;
+    }
+
     function initProductTomSelect(prodSelect) {
         if (!prodSelect || prodSelect.tomselect) return prodSelect ? prodSelect.tomselect : null;
 
         const row = prodSelect.closest('.item-row');
         const catSelect = row ? row.querySelector('.category-select') : null;
-        const selectedCatId = catSelect ? catSelect.value : '';
+        const catTs = catSelect ? catSelect.tomselect : null;
+        const selectedCatId = catTs ? catTs.getValue() : (catSelect ? catSelect.value : '');
         const initialVal = prodSelect.value || '';
 
         prodSelect.required = false;
@@ -378,7 +415,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const prodSelect = row.querySelector('.product-select');
         if (!catSelect || !prodSelect) return;
 
-        const selectedCatId = catSelect.value;
+        const catTs = catSelect.tomselect;
+        const selectedCatId = catTs ? catTs.getValue() : catSelect.value;
         const ts = prodSelect.tomselect;
 
         if (ts) {
@@ -424,9 +462,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (prodId && productsMap[prodId]) {
             const prod = productsMap[prodId];
             const catSelect = row.querySelector('.category-select');
+            const catTs = catSelect ? catSelect.tomselect : null;
+            const currentCatVal = catTs ? catTs.getValue() : (catSelect ? catSelect.value : '');
 
-            if (catSelect && prod.category_id && (catSelect.value !== prod.category_id || isUserChange)) {
-                catSelect.value = prod.category_id;
+            if (catSelect && prod.category_id && (currentCatVal !== prod.category_id || isUserChange)) {
+                if (catTs) {
+                    catTs.setValue(prod.category_id, true);
+                    const catOpt = catTs.options[prod.category_id];
+                    syncSelectOption(catSelect, prod.category_id, catOpt ? catOpt.text : prod.category_id);
+                } else {
+                    catSelect.value = prod.category_id;
+                }
             }
 
             syncSelectOption(prodSelect, prodId, prod.text);
@@ -472,11 +518,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const catSelect = row.querySelector('.category-select');
         const prodSelect = row.querySelector('.product-select');
 
-        initProductTomSelect(prodSelect);
-
-        catSelect.addEventListener('change', function() {
-            filterProductsInRow(row);
-        });
+        if (catSelect) {
+            initCategoryTomSelect(catSelect);
+        }
+        if (prodSelect) {
+            initProductTomSelect(prodSelect);
+        }
 
         row.querySelectorAll('.qty-input, .cost-input, .tax-percent-input').forEach(input => {
             input.addEventListener('input', calculateTotals);
@@ -498,6 +545,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
         row.querySelector('.remove-row-btn').addEventListener('click', function() {
             if (document.querySelectorAll('.item-row').length > 1) {
+                if (catSelect && catSelect.tomselect) {
+                    catSelect.tomselect.destroy();
+                }
                 if (prodSelect && prodSelect.tomselect) {
                     prodSelect.tomselect.destroy();
                 }

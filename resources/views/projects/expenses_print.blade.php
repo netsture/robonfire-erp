@@ -82,7 +82,7 @@
             </div>
             <div class="text-end">
                 <h4 class="fw-bold mb-0 text-uppercase">Project Expenses Report</h4>
-                <span class="font-monospace opacity-75">Generated : {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</span>
+                <span class="font-monospace opacity-75">Generated : {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST</span>
             </div>
         </div>
 
@@ -111,6 +111,7 @@
                     <th>PO Number</th>
                     <th>Expense Item Name</th>
                     <th>Description</th>
+                    <th class="text-center" style="width: 100px;">Created Date</th>
                     <th class="text-end">Amount (₹)</th>
                 </tr>
             </thead>
@@ -123,18 +124,19 @@
                         <td class="font-monospace">{{ $expense->project->po_number ?? 'N/A' }}</td>
                         <td class="fw-semibold">{{ $expense->item_name }}</td>
                         <td>{{ $expense->description ?? 'N/A' }}</td>
+                        <td class="text-center font-monospace">{{ $expense->created_at ? $expense->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y') : 'N/A' }}</td>
                         <td class="text-end fw-bold font-monospace">₹{{ number_format($expense->amount, 2) }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="text-center py-3 text-muted">No expenses found.</td>
+                        <td colspan="8" class="text-center py-3 text-muted">No expenses found.</td>
                     </tr>
                 @endforelse
             </tbody>
             @if(count($expenses) > 0)
                 <tfoot class="table-light border-top font-outfit fw-bold">
                     <tr>
-                        <td colspan="6" class="text-end">TOTAL EXPENSE AMOUNT:</td>
+                        <td colspan="7" class="text-end">TOTAL EXPENSE AMOUNT:</td>
                         <td class="text-end font-monospace">₹{{ number_format($totalExpensesAmount, 2) }}</td>
                     </tr>
                 </tfoot>

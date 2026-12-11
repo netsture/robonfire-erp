@@ -26,7 +26,7 @@
 <div class="d-none d-print-block mb-4 text-center">
     <h3 class="fw-bold font-outfit mb-1">{{ auth()->user()->firm->name ?? 'ERP Solution' }}</h3>
     <h5 class="text-muted font-outfit mb-0">Project Details Report - {{ $project->project_name }}</h5>
-    <span class="small text-muted font-monospace">Generated on: {{ now()->format('d M Y, h:i A') }}</span>
+    <span class="small text-muted font-monospace">Generated on: {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</span>
     <hr class="my-3">
 </div>
 
@@ -150,9 +150,9 @@
 
                         <div class="col-12">
                             <div class="p-3 bg-light rounded-3">
-                                <span class="text-muted small text-uppercase fw-semibold d-block mb-1">Record Created At</span>
-                                <div class="small fw-medium text-dark">
-                                    <i class="bi bi-clock me-1 text-muted"></i>{{ $project->created_at ? $project->created_at->format('d-m-Y h:i A') : 'N/A' }}
+                                <span class="text-muted small text-uppercase fw-semibold d-block mb-1">Created Date/Time</span>
+                                <div class="small fw-medium text-dark font-monospace">
+                                    <i class="bi bi-clock me-1 text-muted"></i>{{ $project->created_at ? $project->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
                                 </div>
                             </div>
                         </div>
@@ -209,6 +209,7 @@
                                         <th>Description</th>
                                         <th class="text-end">Amount (₹)</th>
                                         <th class="text-center">Uploaded Document</th>
+                                        <th>Created Date/Time</th>
                                         @if(!auth()->user()->isSuperAdmin())
                                             <th class="text-end pe-3">Actions</th>
                                         @endif
@@ -245,6 +246,15 @@
                                                     <span class="badge bg-light text-muted border font-outfit fw-normal">No File</span>
                                                 @endif
                                             </td>
+                                            <td>
+                                                @if($expense->created_at)
+                                                    <div class="small fw-semibold text-dark font-monospace">
+                                                        {{ $expense->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') }}
+                                                    </div>
+                                                @else
+                                                    <span class="text-muted small">N/A</span>
+                                                @endif
+                                            </td>
                                             @if(!auth()->user()->isSuperAdmin())
                                                 <td class="text-end pe-3">
                                                     <div class="d-flex align-items-center justify-content-end gap-1">
@@ -260,7 +270,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="{{ auth()->user()->isSuperAdmin() ? 6 : 7 }}" class="text-center py-5 text-muted">
+                                            <td colspan="{{ auth()->user()->isSuperAdmin() ? 7 : 8 }}" class="text-center py-5 text-muted">
                                                 <i class="bi bi-receipt fs-1 d-block mb-2 text-secondary"></i>
                                                 No expense records added yet for this project entry.
                                             </td>

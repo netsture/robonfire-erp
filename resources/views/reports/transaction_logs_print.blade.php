@@ -79,7 +79,7 @@
             </div>
             <div class="text-end">
                 <h4 class="fw-bold mb-0 text-uppercase">Transaction Audit</h4>
-                <span class="font-monospace opacity-75">Generated: {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</span>
+                <span class="font-monospace opacity-75">Generated: {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST</span>
             </div>
         </div>
 
@@ -110,7 +110,7 @@
                 <thead class="table-light">
                     <tr>
                         <th style="width: 40px;">#</th>
-                        <th style="width: 100px;">Date & Time</th>
+                        <th style="width: 135px;">Date & Time (IST)</th>
                         <th style="width: 80px;">Module</th>
                         <th style="width: 70px;">Action</th>
                         <th>Ref # / Project</th>
@@ -124,7 +124,7 @@
                         <tr>
                             <td class="text-center fw-bold text-muted">{{ $index + 1 }}</td>
                             <td class="font-monospace small">
-                                {{ $log->created_at ? $log->created_at->format('d-m-Y H:i') : 'N/A' }}
+                                {{ $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
                             </td>
                             <td>
                                 <span class="badge text-uppercase {{ $log->module === 'purchase' ? 'bg-primary' : ($log->module === 'sale' ? 'bg-success' : 'bg-warning text-dark') }}">

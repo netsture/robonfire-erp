@@ -107,8 +107,8 @@
                     <span class="fw-semibold text-dark">{{ $project->firm->name ?? 'N/A' }}</span>
                 </div>
                 <div class="col-6 col-md-4">
-                    <span class="text-muted small text-uppercase d-block fw-semibold">Record Created Date</span>
-                    <span class="font-monospace text-dark">{{ $project->created_at ? $project->created_at->format('d-m-Y') : 'N/A' }}</span>
+                    <span class="text-muted small text-uppercase d-block fw-semibold">Created Date/Time</span>
+                    <span class="font-monospace text-dark">{{ $project->created_at ? $project->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}</span>
                 </div>
                 <div class="col-6 col-md-4">
                     <span class="text-muted small text-uppercase d-block fw-semibold">Project Status</span>

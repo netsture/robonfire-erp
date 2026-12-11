@@ -4,6 +4,28 @@
 @section('page_title', 'Create Product Item')
 @section('page_subtitle', 'Add new product item, set cost price, selling price, and alert limits')
 
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+<style>
+    .ts-control {
+        border-radius: 0.375rem !important;
+        padding: 0.45rem 0.75rem !important;
+        border-color: #dee2e6 !important;
+        font-size: 0.9rem;
+    }
+    .ts-dropdown {
+        border-radius: 0.5rem !important;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1) !important;
+        border: 1px solid #e2e8f0 !important;
+        z-index: 1055 !important;
+    }
+    .ts-dropdown .option {
+        padding: 0.4rem 0.75rem !important;
+        font-size: 0.9rem !important;
+    }
+</style>
+@endpush
+
 @section('header_actions')
     <a href="{{ route('products.index') }}" class="btn btn-outline-secondary rounded-pill px-3 font-outfit fw-medium">
         <i class="bi bi-arrow-left me-1"></i> Back to Product
@@ -14,7 +36,7 @@
 <div class="row justify-content-center">
     <div class="col-12 col-lg-9">
         <div class="card card-custom border-0 p-4">
-            <form action="{{ route('products.store') }}" method="POST">
+            <form action="{{ route('products.store') }}" method="POST" id="productForm">
                 @csrf
                 
                 <div class="row g-3">
@@ -201,8 +223,105 @@
 </div>
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    function syncSelectOption(selectEl, value, text) {
+        if (!selectEl) return;
+        let opt = selectEl.querySelector('option[value="' + value + '"]');
+        if (!opt && value) {
+            opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = text || value;
+            selectEl.appendChild(opt);
+        }
+        selectEl.value = value;
+        if (opt) {
+            opt.selected = true;
+        }
+    }
+
+    let categoryTs = null;
+    const categorySelectEl = document.getElementById('category_id');
+    if (categorySelectEl) {
+        categorySelectEl.required = false;
+        categoryTs = new TomSelect('#category_id', {
+            create: false,
+            placeholder: 'Search or Select Category',
+            plugins: ['dropdown_input'],
+            maxOptions: null,
+            closeAfterSelect: true,
+            sortField: {
+                field: 'text',
+                direction: 'asc'
+            },
+            onChange: function(value) {
+                const optData = this.options[value];
+                syncSelectOption(categorySelectEl, value, optData ? optData.text : value);
+            }
+        });
+    }
+
+    let brandTs = null;
+    const brandSelectEl = document.getElementById('brand_id');
+    if (brandSelectEl) {
+        brandSelectEl.required = false;
+        brandTs = new TomSelect('#brand_id', {
+            create: false,
+            placeholder: 'Search or Select Brand',
+            plugins: ['dropdown_input'],
+            maxOptions: null,
+            closeAfterSelect: true,
+            sortField: {
+                field: 'text',
+                direction: 'asc'
+            },
+            onChange: function(value) {
+                const optData = this.options[value];
+                syncSelectOption(brandSelectEl, value, optData ? optData.text : value);
+            }
+        });
+    }
+
+    const productForm = document.getElementById('productForm');
+    if (productForm) {
+        productForm.addEventListener('submit', function(e) {
+            if (categorySelectEl) {
+                const catVal = categoryTs ? categoryTs.getValue() : categorySelectEl.value;
+                if (!catVal) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    alert('Please select a Category.');
+                    if (categoryTs) {
+                        categoryTs.focus();
+                    } else {
+                        categorySelectEl.focus();
+                    }
+                    return false;
+                }
+                const catOpt = categoryTs ? categoryTs.options[catVal] : null;
+                syncSelectOption(categorySelectEl, catVal, catOpt ? catOpt.text : catVal);
+            }
+
+            if (brandSelectEl) {
+                const brandVal = brandTs ? brandTs.getValue() : brandSelectEl.value;
+                if (!brandVal) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    alert('Please select a Brand.');
+                    if (brandTs) {
+                        brandTs.focus();
+                    } else {
+                        brandSelectEl.focus();
+                    }
+                    return false;
+                }
+                const brandOpt = brandTs ? brandTs.options[brandVal] : null;
+                syncSelectOption(brandSelectEl, brandVal, brandOpt ? brandOpt.text : brandVal);
+            }
+        });
+    }
+
     const categoryForm = document.getElementById('ajaxAddCategoryForm');
     if (categoryForm) {
         categoryForm.addEventListener('submit', function(e) {
@@ -234,13 +353,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 submitBtn.innerHTML = '<i class="bi bi-plus-circle me-1"></i> Add Category';
 
                 if (res.ok && res.body.success) {
-                    const select = document.getElementById('category_id');
-                    if (select) {
-                        const option = document.createElement('option');
-                        option.value = res.body.category.id;
-                        option.textContent = res.body.category.name;
-                        option.selected = true;
-                        select.appendChild(option);
+                    const catId = String(res.body.category.id);
+                    const catName = res.body.category.name;
+                    if (categoryTs) {
+                        categoryTs.addOption({ value: catId, text: catName });
+                        categoryTs.setValue(catId);
+                        syncSelectOption(categorySelectEl, catId, catName);
+                    } else if (categorySelectEl) {
+                        syncSelectOption(categorySelectEl, catId, catName);
                     }
 
                     categoryForm.reset();
@@ -300,13 +420,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 submitBtn.innerHTML = '<i class="bi bi-plus-circle me-1"></i> Add Brand';
 
                 if (res.ok && res.body.success) {
-                    const select = document.getElementById('brand_id');
-                    if (select) {
-                        const option = document.createElement('option');
-                        option.value = res.body.brand.id;
-                        option.textContent = res.body.brand.name;
-                        option.selected = true;
-                        select.appendChild(option);
+                    const brandId = String(res.body.brand.id);
+                    const brandName = res.body.brand.name;
+                    if (brandTs) {
+                        brandTs.addOption({ value: brandId, text: brandName });
+                        brandTs.setValue(brandId);
+                        syncSelectOption(brandSelectEl, brandId, brandName);
+                    } else if (brandSelectEl) {
+                        syncSelectOption(brandSelectEl, brandId, brandName);
                     }
 
                     brandForm.reset();
