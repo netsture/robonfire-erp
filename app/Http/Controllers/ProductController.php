@@ -11,11 +11,12 @@ use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * Apply search, firm, category, brand, and low-stock filters to a products query.
+     * For SuperAdmin, category and brand filters match by normalized name across all firms.
+     */
+    private function applyProductFilters($query, Request $request, $user): array
     {
-        $user = auth()->user();
-        $query = Product::select('products.*')->with('category', 'brand', 'firm');
-
         if (!$user->isSuperAdmin()) {
             $query->where('products.firm_id', $user->firm_id);
         } elseif ($request->filled('firm_id')) {
@@ -37,17 +38,53 @@ class ProductController extends Controller
             });
         }
 
+        $selectedCategoryName = null;
         if ($request->filled('category_id')) {
-            $query->where('products.category_id', $request->category_id);
+            if ($user->isSuperAdmin()) {
+                $selectedCategory = Category::find($request->category_id);
+                if ($selectedCategory) {
+                    $selectedCategoryName = mb_strtolower(trim($selectedCategory->name));
+                    $query->whereHas('category', function ($cq) use ($selectedCategoryName) {
+                        $cq->whereRaw('LOWER(TRIM(name)) = ?', [$selectedCategoryName]);
+                    });
+                } else {
+                    $query->where('products.category_id', $request->category_id);
+                }
+            } else {
+                $query->where('products.category_id', $request->category_id);
+            }
         }
 
+        $selectedBrandName = null;
         if ($request->filled('brand_id')) {
-            $query->where('products.brand_id', $request->brand_id);
+            if ($user->isSuperAdmin()) {
+                $selectedBrand = Brand::find($request->brand_id);
+                if ($selectedBrand) {
+                    $selectedBrandName = mb_strtolower(trim($selectedBrand->name));
+                    $query->whereHas('brand', function ($bq) use ($selectedBrandName) {
+                        $bq->whereRaw('LOWER(TRIM(name)) = ?', [$selectedBrandName]);
+                    });
+                } else {
+                    $query->where('products.brand_id', $request->brand_id);
+                }
+            } else {
+                $query->where('products.brand_id', $request->brand_id);
+            }
         }
 
         if ($request->boolean('low_stock')) {
             $query->whereColumn('products.stock_quantity', '<=', 'products.alert_quantity');
         }
+
+        return [$selectedCategoryName, $selectedBrandName];
+    }
+
+    public function index(Request $request)
+    {
+        $user = auth()->user();
+        $query = Product::select('products.*')->with('category', 'brand', 'firm');
+
+        [$selectedCategoryName, $selectedBrandName] = $this->applyProductFilters($query, $request, $user);
 
         // Sorting logic
         $sortBy = $request->get('sort_by');
@@ -86,8 +123,8 @@ class ProductController extends Controller
 
         $products = $query->paginate($perPage)->withQueryString();
 
-        $catQuery = Category::query();
-        $brandQuery = Brand::query();
+        $catQuery = Category::orderBy('name');
+        $brandQuery = Brand::orderBy('name');
         if (!$user->isSuperAdmin()) {
             $catQuery->where('firm_id', $user->firm_id);
             $brandQuery->where('firm_id', $user->firm_id);
@@ -95,9 +132,22 @@ class ProductController extends Controller
 
         $categories = $catQuery->get();
         $brands = $brandQuery->get();
+
+        if ($user->isSuperAdmin()) {
+            $categories = $categories->unique(fn ($cat) => mb_strtolower(trim($cat->name)))->values();
+            $brands = $brands->unique(fn ($brand) => mb_strtolower(trim($brand->name)))->values();
+        }
+
         $firms = $user->isSuperAdmin() ? \App\Models\Firm::all() : collect();
 
-        return view('products.index', compact('products', 'categories', 'brands', 'firms'));
+        return view('products.index', compact(
+            'products',
+            'categories',
+            'brands',
+            'firms',
+            'selectedCategoryName',
+            'selectedBrandName'
+        ));
     }
 
     public function printReport(Request $request)
@@ -105,38 +155,7 @@ class ProductController extends Controller
         $user = auth()->user();
         $query = Product::with('category', 'brand', 'firm');
 
-        if (!$user->isSuperAdmin()) {
-            $query->where('products.firm_id', $user->firm_id);
-        } elseif ($request->filled('firm_id')) {
-            $query->where('products.firm_id', $request->firm_id);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('products.name', 'like', "%{$search}%")
-                  ->orWhere('products.product_identifier', 'like', "%{$search}%")
-                  ->orWhere('products.hsn_code', 'like', "%{$search}%")
-                  ->orWhereHas('brand', function ($bq) use ($search) {
-                      $bq->where('name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('category', function ($cq) use ($search) {
-                      $cq->where('name', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        if ($request->filled('category_id')) {
-            $query->where('products.category_id', $request->category_id);
-        }
-
-        if ($request->filled('brand_id')) {
-            $query->where('products.brand_id', $request->brand_id);
-        }
-
-        if ($request->boolean('low_stock')) {
-            $query->whereColumn('products.stock_quantity', '<=', 'products.alert_quantity');
-        }
+        $this->applyProductFilters($query, $request, $user);
 
         // Sorting logic
         $sortBy = $request->get('sort_by');

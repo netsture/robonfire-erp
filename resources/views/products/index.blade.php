@@ -40,7 +40,11 @@
             <select name="category_id" class="form-select bg-light">
                 <option value="">All Categories</option>
                 @foreach($categories as $category)
-                    <option value="{{ $category->id }}" {{ request('category_id') == $category->id ? 'selected' : '' }}>{{ $category->name }}</option>
+                    @php
+                        $isCatSelected = request('category_id') == $category->id
+                            || (isset($selectedCategoryName) && $selectedCategoryName !== null && mb_strtolower(trim($category->name)) === $selectedCategoryName);
+                    @endphp
+                    <option value="{{ $category->id }}" {{ $isCatSelected ? 'selected' : '' }}>{{ $category->name }}</option>
                 @endforeach
             </select>
         </div>
@@ -48,7 +52,11 @@
             <select name="brand_id" class="form-select bg-light">
                 <option value="">All Brands</option>
                 @foreach($brands as $brand)
-                    <option value="{{ $brand->id }}" {{ request('brand_id') == $brand->id ? 'selected' : '' }}>{{ $brand->name }}</option>
+                    @php
+                        $isBrandSelected = request('brand_id') == $brand->id
+                            || (isset($selectedBrandName) && $selectedBrandName !== null && mb_strtolower(trim($brand->name)) === $selectedBrandName);
+                    @endphp
+                    <option value="{{ $brand->id }}" {{ $isBrandSelected ? 'selected' : '' }}>{{ $brand->name }}</option>
                 @endforeach
             </select>
         </div>
