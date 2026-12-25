@@ -138,7 +138,7 @@ class SaleController extends Controller
         $validated = $request->validate([
             'customer_id'     => ['required', 'exists:customers,id'],
             'invoice_number'  => ['nullable', 'string'],
-            'project_name'    => ['required', 'string'],
+            'project_name'    => ['nullable', 'string', 'max:255'],
             'vehicle_number'  => ['nullable', 'string'],
             'sale_date'       => ['required', 'date'],
             'products'        => ['required', 'array', 'min:1'],
@@ -187,8 +187,13 @@ class SaleController extends Controller
             }
         }
 
+        $projectName = isset($validated['project_name']) && trim($validated['project_name']) !== ''
+            ? trim($validated['project_name'])
+            : null;
+        $this->ensureOptionalProjectNameSchema('sales');
+
         try {
-            DB::transaction(function () use ($validated, $firmId, $user, &$sale) {
+            DB::transaction(function () use ($validated, $firmId, $user, $projectName, &$sale) {
                 $subtotal = 0;
                 $totalTax = 0;
                 $itemsData = [];
@@ -235,7 +240,7 @@ class SaleController extends Controller
                 $sale = Sale::create([
                     'firm_id'         => $firmId,
                     'invoice_number'  => $validated['invoice_number'],
-                    'project_name'    => $validated['project_name'] ?? null,
+                    'project_name'    => $projectName,
                     'vehicle_number'  => $validated['vehicle_number'] ?? null,
                     'customer_id'     => $validated['customer_id'],
                     'user_id'         => $user->id,
@@ -385,7 +390,7 @@ class SaleController extends Controller
         $validated = $request->validate([
             'customer_id'            => ['required', 'exists:customers,id'],
             'invoice_number'         => ['required', 'string'],
-            'project_name'           => ['required', 'string'],
+            'project_name'           => ['nullable', 'string', 'max:255'],
             'vehicle_number'         => ['nullable', 'string'],
             'sale_date'              => ['required', 'date'],
             'products'               => ['required', 'array', 'min:1'],
@@ -422,8 +427,13 @@ class SaleController extends Controller
             'items_summary'  => $sale->items->map(fn($it) => ($it->product->name ?? 'Item') . ' (x' . $it->quantity . ')')->join(', '),
         ];
 
+        $projectName = isset($validated['project_name']) && trim($validated['project_name']) !== ''
+            ? trim($validated['project_name'])
+            : null;
+        $this->ensureOptionalProjectNameSchema('sales');
+
         try {
-            DB::transaction(function () use ($validated, $sale) {
+            DB::transaction(function () use ($validated, $sale, $projectName) {
                 // Revert old inventory stock deductions
                 foreach ($sale->items as $oldItem) {
                     Product::where('id', $oldItem->product_id)->increment('stock_quantity', $oldItem->quantity);
@@ -474,7 +484,7 @@ class SaleController extends Controller
 
                 $sale->update([
                     'invoice_number'  => $validated['invoice_number'],
-                    'project_name'    => $validated['project_name'] ?? null,
+                    'project_name'    => $projectName,
                     'vehicle_number'  => $validated['vehicle_number'] ?? null,
                     'customer_id'     => $validated['customer_id'],
                     'sale_date'       => $validated['sale_date'],

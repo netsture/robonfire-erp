@@ -4,6 +4,39 @@
 @section('page_title', 'Project Expense Management')
 @section('page_subtitle', 'Track, record, and filter project expenses entry wise')
 
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+<style>
+    .ts-control {
+        border-radius: 0.375rem !important;
+        padding: 0.45rem 0.75rem !important;
+        border-color: #dee2e6 !important;
+        font-size: 0.9rem;
+    }
+    .input-group > .ts-wrapper {
+        flex: 1 1 auto !important;
+        width: 1% !important;
+        min-width: 0;
+    }
+    .input-group > .ts-wrapper > .ts-control {
+        border-top-left-radius: 0 !important;
+        border-bottom-left-radius: 0 !important;
+        border-top-right-radius: 0.375rem !important;
+        border-bottom-right-radius: 0.375rem !important;
+    }
+    .ts-dropdown {
+        border-radius: 0.5rem !important;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.12) !important;
+        border: 1px solid #e2e8f0 !important;
+        z-index: 1065 !important;
+    }
+    .ts-dropdown .option {
+        padding: 0.4rem 0.75rem !important;
+        font-size: 0.9rem !important;
+    }
+</style>
+@endpush
+
 @section('header_actions')
     <a href="{{ route('projects.expenses.print', request()->query()) }}" target="_blank" class="btn btn-outline-secondary rounded-pill px-3 font-outfit fw-medium me-2 no-print">
         <i class="bi bi-printer me-1"></i> Print Report
@@ -13,6 +46,53 @@
             <i class="bi bi-plus-circle me-1"></i> Add Project Expense
         </button>
     @endif
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const projectSelectEl = document.getElementById('project_id');
+    let projectTs = null;
+
+    if (projectSelectEl) {
+        projectSelectEl.required = false;
+        projectTs = new TomSelect('#project_id', {
+            create: false,
+            placeholder: 'Search or Select Project Entry',
+            plugins: ['dropdown_input'],
+            maxOptions: null,
+            closeAfterSelect: true,
+            sortField: {
+                field: 'text',
+                direction: 'asc'
+            },
+            onChange: function (value) {
+                projectSelectEl.value = value || '';
+            }
+        });
+    }
+
+    const addGeneralExpenseForm = document.getElementById('addGeneralExpenseForm');
+    if (addGeneralExpenseForm && projectSelectEl) {
+        addGeneralExpenseForm.addEventListener('submit', function (e) {
+            const projectVal = projectTs ? projectTs.getValue() : projectSelectEl.value;
+            if (!projectVal) {
+                e.preventDefault();
+                e.stopPropagation();
+                alert('Please select a Project Entry.');
+                if (projectTs) {
+                    projectTs.focus();
+                } else {
+                    projectSelectEl.focus();
+                }
+                return false;
+            }
+            projectSelectEl.value = projectVal;
+        });
+    }
+});
+</script>
+@endpush
+
 @endsection
 
 @section('content')
@@ -319,7 +399,7 @@
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <form action="{{ route('projects.expenses.store-general') }}" method="POST" enctype="multipart/form-data">
+                <form action="{{ route('projects.expenses.store-general') }}" method="POST" enctype="multipart/form-data" id="addGeneralExpenseForm">
                     @csrf
                     <div class="modal-body">
                         <div class="mb-3">
@@ -327,9 +407,9 @@
                             <div class="input-group">
                                 <span class="input-group-text bg-light"><i class="bi bi-briefcase text-muted"></i></span>
                                 <select class="form-select" id="project_id" name="project_id" required>
-                                    <option value="">Choose Project...</option>
+                                    <option value="">Search or Select Project Entry</option>
                                     @foreach($projects as $proj)
-                                        <option value="{{ $proj->id }}">{{ $proj->project_name }} {{ $proj->po_number ? '('.$proj->po_number.')' : '' }}</option>
+                                        <option value="{{ $proj->id }}" {{ old('project_id') == $proj->id ? 'selected' : '' }}>{{ $proj->project_name }} {{ $proj->po_number ? '('.$proj->po_number.')' : '' }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -485,5 +565,52 @@
     .table-responsive { overflow: visible !important; }
 }
 </style>
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const projectSelectEl = document.getElementById('project_id');
+    let projectTs = null;
+
+    if (projectSelectEl) {
+        projectSelectEl.required = false;
+        projectTs = new TomSelect('#project_id', {
+            create: false,
+            placeholder: 'Search or Select Project Entry',
+            plugins: ['dropdown_input'],
+            maxOptions: null,
+            closeAfterSelect: true,
+            sortField: {
+                field: 'text',
+                direction: 'asc'
+            },
+            onChange: function (value) {
+                projectSelectEl.value = value || '';
+            }
+        });
+    }
+
+    const addGeneralExpenseForm = document.getElementById('addGeneralExpenseForm');
+    if (addGeneralExpenseForm && projectSelectEl) {
+        addGeneralExpenseForm.addEventListener('submit', function (e) {
+            const projectVal = projectTs ? projectTs.getValue() : projectSelectEl.value;
+            if (!projectVal) {
+                e.preventDefault();
+                e.stopPropagation();
+                alert('Please select a Project Entry.');
+                if (projectTs) {
+                    projectTs.focus();
+                } else {
+                    projectSelectEl.focus();
+                }
+                return false;
+            }
+            projectSelectEl.value = projectVal;
+        });
+    }
+});
+</script>
+@endpush
 
 @endsection

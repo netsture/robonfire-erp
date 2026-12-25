@@ -137,7 +137,7 @@ class PurchaseController extends Controller
 
         $validated = $request->validate([
             'supplier_id'            => ['required', 'exists:suppliers,id'],
-            'project_name'           => ['required', 'string'],
+            'project_name'           => ['nullable', 'string', 'max:255'],
             'invoice_number'         => ['nullable', 'string'],
             'purchase_date'          => ['required', 'date'],
             'products'               => ['required', 'array', 'min:1'],
@@ -164,14 +164,13 @@ class PurchaseController extends Controller
             }
         }
 
-        // Firm-wise uniqueness check for project_name
-        $existsProj = Purchase::where('firm_id', $firmId)->where('project_name', $validated['project_name'])->exists();
-        if ($existsProj) {
-            return back()->withErrors(['project_name' => 'Project Name already exists for this firm.'])->withInput();
-        }
+        $projectName = isset($validated['project_name']) && trim($validated['project_name']) !== ''
+            ? trim($validated['project_name'])
+            : null;
+        $this->ensureOptionalProjectNameSchema('purchases');
 
         try {
-            DB::transaction(function () use ($validated, $firmId, $user, &$purchase) {
+            DB::transaction(function () use ($validated, $firmId, $user, $projectName, &$purchase) {
                 $subtotal = 0;
                 $totalTax = 0;
                 $itemsData = [];
@@ -216,7 +215,7 @@ class PurchaseController extends Controller
 
                 $purchase = Purchase::create([
                     'firm_id'         => $firmId,
-                    'project_name'    => $validated['project_name'],
+                    'project_name'    => $projectName,
                     'invoice_number'  => $validated['invoice_number'],
                     'supplier_id'     => $validated['supplier_id'],
                     'user_id'         => $user->id,
@@ -365,7 +364,7 @@ class PurchaseController extends Controller
 
         $validated = $request->validate([
             'supplier_id'            => ['required', 'exists:suppliers,id'],
-            'project_name'           => ['required', 'string'],
+            'project_name'           => ['nullable', 'string', 'max:255'],
             'invoice_number'         => ['required', 'string'],
             'purchase_date'          => ['required', 'date'],
             'products'               => ['required', 'array', 'min:1'],
@@ -385,15 +384,15 @@ class PurchaseController extends Controller
 
         $firmId = $purchase->firm_id;
 
-        $existsProj = Purchase::where('firm_id', $firmId)->where('project_name', $validated['project_name'])->where('id', '!=', $purchase->id)->exists();
-        if ($existsProj) {
-            return back()->withErrors(['project_name' => 'Project Name already exists for this firm.'])->withInput();
-        }
-
         $existsInv = Purchase::where('firm_id', $firmId)->where('invoice_number', $validated['invoice_number'])->where('id', '!=', $purchase->id)->exists();
         if ($existsInv) {
             return back()->withErrors(['invoice_number' => 'Invoice number already exists for this firm.'])->withInput();
         }
+
+        $projectName = isset($validated['project_name']) && trim($validated['project_name']) !== ''
+            ? trim($validated['project_name'])
+            : null;
+        $this->ensureOptionalProjectNameSchema('purchases');
 
         $purchase->loadMissing(['supplier', 'items.product']);
         $before = [
@@ -408,7 +407,7 @@ class PurchaseController extends Controller
         ];
 
         try {
-            DB::transaction(function () use ($validated, $purchase) {
+            DB::transaction(function () use ($validated, $purchase, $projectName) {
                 // Revert old inventory stock additions
                 foreach ($purchase->items as $oldItem) {
                     Product::where('id', $oldItem->product_id)->decrement('stock_quantity', $oldItem->quantity);
@@ -458,7 +457,7 @@ class PurchaseController extends Controller
                 }
 
                 $purchase->update([
-                    'project_name'    => $validated['project_name'],
+                    'project_name'    => $projectName,
                     'invoice_number'  => $validated['invoice_number'],
                     'supplier_id'     => $validated['supplier_id'],
                     'purchase_date'   => $validated['purchase_date'],

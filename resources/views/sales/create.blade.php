@@ -81,8 +81,8 @@
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label for="project_name" class="form-label fw-semibold text-dark">Project Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control @error('project_name') is-invalid @enderror" id="project_name" name="project_name" value="{{ old('project_name') }}" placeholder="" required>
+                        <label for="project_name" class="form-label fw-semibold text-dark">Project Name</label>
+                        <input type="text" class="form-control @error('project_name') is-invalid @enderror" id="project_name" name="project_name" value="{{ old('project_name') }}" placeholder="">
                         @error('project_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
 
