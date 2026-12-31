@@ -49,21 +49,21 @@
                 <tr>
                     <th class="text-center text-nowrap" style="width: 32px;">#</th>
                     <th>Company Name</th>
-                    <th class="text-nowrap">GST Number</th>
+                    <th>GST Number</th>
                     <th>Email Address</th>
-                    <th class="text-nowrap">Phone Number</th>
+                    <th>Phone Number</th>
                     <th>Address</th>
                     @if(auth()->user()->isSuperAdmin())
                         <th>Firm</th>
                     @endif
-                    <th class="text-center text-nowrap">Status</th>
-                    <th class="text-center text-nowrap">Created Date</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-center">Created Date</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($suppliers as $index => $supplier)
                     <tr>
-                        <td class="text-center fw-bold">{{ $index + 1 }}</td>
+                        <td class="text-center fw-bold text-nowrap">{{ $index + 1 }}</td>
                         <td class="fw-semibold">{{ $supplier->company_name }}</td>
                         <td class="font-monospace">{{ $supplier->gst_number ?? 'N/A' }}</td>
                         <td>{{ $supplier->email ?? 'N/A' }}</td>
@@ -72,14 +72,14 @@
                         @if(auth()->user()->isSuperAdmin())
                             <td>{{ $supplier->firm->name ?? 'N/A' }}</td>
                         @endif
-                        <td class="text-center">
+                        <td class="text-center text-nowrap">
                             @if($supplier->status === 'active')
                                 <span class="badge bg-success text-white text-uppercase px-2">ACTIVE</span>
                             @else
                                 <span class="badge bg-danger text-white text-uppercase px-2">INACTIVE</span>
                             @endif
                         </td>
-                        <td class="text-center font-monospace">{{ $supplier->created_at ? $supplier->created_at->format('d-m-Y') : 'N/A' }}</td>
+                        <td class="text-center font-monospace text-nowrap">{{ $supplier->created_at ? $supplier->created_at->format('d-m-Y') : 'N/A' }}</td>
                     </tr>
                 @empty
                     <tr>

@@ -1,6 +1,6 @@
 <style>
     body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 1.75rem; background: #fff; color: #000000; }
-    .invoice-card { max-width: 980px; margin: 0 auto; border: 1px solid #000000; padding: 1.5rem; border-radius: 0.75rem; color: #000000; --bs-border-color: #000000; }
+    .invoice-card { max-width: 1120px; margin: 0 auto; border: 1px solid #000000; padding: 1.5rem; border-radius: 0.75rem; color: #000000; --bs-border-color: #000000; }
     .invoice-card .text-muted,
     .invoice-card .text-dark,
     .invoice-card td,
@@ -101,6 +101,22 @@
         padding: 0.32rem 0.45rem;
         font-size: 11.5px;
         line-height: 1.2;
+    }
+    .report-table th,
+    .invoice-card .table-bordered th {
+        white-space: normal;
+        overflow-wrap: break-word;
+    }
+    .report-table td,
+    .invoice-card .table-bordered td {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+    .report-table td.text-nowrap,
+    .invoice-card .table-bordered td.text-nowrap {
+        white-space: nowrap !important;
+        overflow-wrap: normal !important;
+        word-break: normal !important;
     }
     .report-summary-row {
         margin-left: 0 !important;
@@ -346,11 +362,13 @@
             border-left: 0 !important;
             box-shadow: none !important;
             overflow-wrap: anywhere !important;
+            word-break: break-word !important;
         }
         .report-table td.text-nowrap,
         .invoice-card .table-bordered td.text-nowrap {
             white-space: nowrap !important;
             overflow-wrap: normal !important;
+            word-break: normal !important;
         }
         .report-table th:first-child,
         .report-table td:first-child,
