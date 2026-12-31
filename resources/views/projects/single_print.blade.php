@@ -5,68 +5,7 @@
     <title>Project Report - {{ $project->project_name }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <style>
-        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 2rem; background: #fff; color: #1e293b; }
-        .invoice-card { max-width: 950px; margin: 0 auto; border: 1px solid #cbd5e1; padding: 2rem; border-radius: 0.75rem; }
-        .invoice-header-bg { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); color: #fff; padding: 1.25rem 1.5rem; border-radius: 0.5rem; margin-bottom: 1.5rem; }
-        .table td, .table th { padding: 0.5rem 0.6rem; font-size: 12px; }
-        
-        @media print {
-            @page {
-                size: A4 portrait;
-                margin: 8mm 10mm;
-            }
-            *, ::after, ::before {
-                box-sizing: border-box !important;
-            }
-            .no-print { display: none !important; }
-            body { padding: 0 !important; margin: 0 !important; background: #fff !important; }
-            .invoice-card {
-                border: 1px solid #cbd5e1 !important;
-                padding: 1.25rem !important;
-                max-width: 100% !important;
-                margin: 0 !important;
-                border-radius: 0.5rem !important;
-            }
-            .row {
-                margin-left: 0 !important;
-                margin-right: 0 !important;
-            }
-            .invoice-header-bg {
-                padding: 1rem !important;
-                margin-bottom: 1rem !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-            .table {
-                margin-bottom: 1rem !important;
-                width: 100% !important;
-                border-collapse: collapse !important;
-            }
-            .table-bordered,
-            .table-bordered th,
-            .table-bordered td {
-                border: 1px solid #cbd5e1 !important;
-            }
-            .table td, .table th {
-                padding: 0.35rem 0.5rem !important;
-                font-size: 11px !important;
-            }
-            tr {
-                page-break-inside: avoid !important;
-            }
-            thead {
-                display: table-header-group;
-            }
-            .row.justify-content-end, .mt-4, .mt-5 {
-                page-break-inside: avoid !important;
-            }
-            .bg-light, .badge, .table-light {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-        }
-    </style>
+    @include('partials.directory_print_styles')
 </head>
 <body>
     <div class="no-print text-center mb-4">
@@ -82,45 +21,47 @@
                 <span class="small opacity-75">Project Entry & Financial Expense Breakdown Report</span>
             </div>
             <div class="text-end">
-                <h4 class="fw-bold mb-0 text-uppercase">Project Report</h4>
+                <h4 class="fw-bold mb-0">Project Report</h4>
                 <span class="font-monospace opacity-75">Generated : {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</span>
             </div>
         </div>
 
         <!-- Project Overview Box -->
-        <div class="border rounded p-3 mb-4 bg-light">
-            <div class="row g-3">
-                <div class="col-6 col-md-4">
-                    <span class="text-muted small text-uppercase d-block fw-semibold">Project Name</span>
-                    <strong class="text-dark fs-6">{{ $project->project_name }}</strong>
+        <div class="border rounded mb-3 bg-light project-overview-box">
+            <div class="row g-0 border-bottom">
+                <div class="col-4 p-2 px-3">
+                    <span class="text-dark small text-uppercase d-block fw-semibold overview-label">Project Name</span>
+                    <span class="fw-bold text-dark overview-value">{{ $project->project_name }}</span>
                 </div>
-                <div class="col-6 col-md-4">
-                    <span class="text-muted small text-uppercase d-block fw-semibold">PO Number</span>
-                    <span class="font-monospace fw-bold text-dark">{{ $project->po_number ?? 'N/A' }}</span>
+                <div class="col-4 p-2 px-3 border-start border-end">
+                    <span class="text-dark small text-uppercase d-block fw-semibold overview-label">PO Number</span>
+                    <span class="font-monospace fw-bold text-dark overview-value">{{ $project->po_number ?? 'N/A' }}</span>
                 </div>
-                <div class="col-6 col-md-4">
-                    <span class="text-muted small text-uppercase d-block fw-semibold">PO Date</span>
-                    <span class="fw-semibold text-dark">{{ $project->po_date ? $project->po_date->format('d-m-Y') : 'N/A' }}</span>
+                <div class="col-4 p-2 px-3">
+                    <span class="text-dark small text-uppercase d-block fw-semibold overview-label">PO Date</span>
+                    <span class="fw-bold text-dark font-monospace overview-value">{{ $project->po_date ? $project->po_date->format('d-m-Y') : 'N/A' }}</span>
                 </div>
-                <div class="col-6 col-md-4">
-                    <span class="text-muted small text-uppercase d-block fw-semibold">Organization / Firm</span>
-                    <span class="fw-semibold text-dark">{{ $project->firm->name ?? 'N/A' }}</span>
+            </div>
+            <div class="row g-0">
+                <div class="col-4 p-2 px-3">
+                    <span class="text-dark small text-uppercase d-block fw-semibold overview-label">Organization / Firm</span>
+                    <span class="fw-bold text-dark overview-value">{{ $project->firm->name ?? 'N/A' }}</span>
                 </div>
-                <div class="col-6 col-md-4">
-                    <span class="text-muted small text-uppercase d-block fw-semibold">Created Date/Time</span>
-                    <span class="font-monospace text-dark">{{ $project->created_at ? $project->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}</span>
+                <div class="col-4 p-2 px-3 border-start border-end">
+                    <span class="text-dark small text-uppercase d-block fw-semibold overview-label">Created Date/Time</span>
+                    <span class="font-monospace fw-bold text-dark overview-value">{{ $project->created_at ? $project->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}</span>
                 </div>
-                <div class="col-6 col-md-4">
-                    <span class="text-muted small text-uppercase d-block fw-semibold">Project Status</span>
+                <div class="col-4 p-2 px-3">
+                    <span class="text-dark small text-uppercase d-block fw-semibold overview-label">Project Status</span>
                     <span class="badge bg-success text-white text-uppercase">ACTIVE</span>
                 </div>
             </div>
         </div>
 
         <!-- Summary Metrics Row -->
-        <div class="row mb-4">
+        <div class="row mb-3 report-summary-row">
             <div class="col-12">
-                <div class="border rounded p-3 text-center">
+                <div class="border rounded p-2 bg-light text-center report-summary-box">
                     <div class="row font-outfit fw-bold">
                         <div class="col-4">
                             <span class="text-muted small d-block text-uppercase">PO Amount</span>

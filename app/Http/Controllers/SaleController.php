@@ -13,6 +13,50 @@ use Illuminate\Support\Facades\DB;
 
 class SaleController extends Controller
 {
+    /**
+     * Validate requested product quantities against available stock (accounting for reverted items on edit).
+     */
+    private function validateStockAvailability(array $requestedItems, array $restoredQtyByProduct = []): ?string
+    {
+        $requestedByProduct = [];
+        foreach ($requestedItems as $item) {
+            $productId = (int) $item['id'];
+            $requestedByProduct[$productId] = ($requestedByProduct[$productId] ?? 0) + (int) $item['qty'];
+        }
+
+        $products = Product::with(['category', 'brand'])
+            ->whereIn('id', array_keys($requestedByProduct))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($requestedByProduct as $productId => $requestedQty) {
+            $product = $products->get($productId);
+            if (!$product) {
+                continue;
+            }
+
+            $availableQty = (int) $product->stock_quantity + (int) ($restoredQtyByProduct[$productId] ?? 0);
+            if ($availableQty < $requestedQty) {
+                $details = $product->name;
+                $meta = [];
+                if ($product->category) {
+                    $meta[] = 'Category: ' . $product->category->name;
+                }
+                if ($product->brand) {
+                    $meta[] = 'Brand: ' . $product->brand->name;
+                }
+                if (!empty($meta)) {
+                    $details .= ' (' . implode(', ', $meta) . ')';
+                }
+                $unitStr = $product->unit ? ' ' . $product->unit : '';
+
+                return 'Insufficient stock for "' . $details . '". Only ' . $availableQty . $unitStr . ' available.';
+            }
+        }
+
+        return null;
+    }
+
     public function index(Request $request)
     {
         $user = auth()->user();
@@ -106,28 +150,7 @@ class SaleController extends Controller
 
     private function generateNextInvoiceNumber($firmId)
     {
-        $lastSale = Sale::where('firm_id', $firmId)
-            ->where('invoice_number', 'LIKE', 'CHN-FRM' . $firmId . '-%')
-            ->orderByRaw('CAST(SUBSTRING_INDEX(invoice_number, "-", -1) AS UNSIGNED) DESC')
-            ->first();
-
-        $maxSeq = 0;
-        if ($lastSale && preg_match('/(\d+)$/', $lastSale->invoice_number, $matches)) {
-            $maxSeq = (int) $matches[1];
-        }
-
-        $countSeq = Sale::where('firm_id', $firmId)->count();
-        $nextSeq = max($maxSeq, $countSeq) + 1;
-
-        do {
-            $candidate = 'CHN-FRM' . $firmId . '-' . str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
-            $exists = Sale::where('firm_id', $firmId)->where('invoice_number', $candidate)->exists();
-            if ($exists) {
-                $nextSeq++;
-            }
-        } while ($exists);
-
-        return $candidate;
+        return $this->generateFirmYearlyCode(Sale::class, 'invoice_number', (int) $firmId, '', 'CH');
     }
 
     public function store(Request $request)
@@ -138,7 +161,7 @@ class SaleController extends Controller
         $validated = $request->validate([
             'customer_id'     => ['required', 'exists:customers,id'],
             'invoice_number'  => ['nullable', 'string'],
-            'project_name'    => ['nullable', 'string', 'max:255'],
+            'project_name'    => ['required', 'string', 'max:255'],
             'vehicle_number'  => ['nullable', 'string'],
             'sale_date'       => ['required', 'date'],
             'products'        => ['required', 'array', 'min:1'],
@@ -153,44 +176,23 @@ class SaleController extends Controller
             'paid_amount'     => ['required', 'numeric', 'min:0'],
             'notes'           => ['nullable', 'string'],
         ], [
+            'project_name.required'     => 'The Project Name field is required.',
             'products.*.price.gt'       => 'Selling Price (₹) must be greater than 0 for all product items.',
             'products.*.price.required' => 'Selling Price (₹) is required for all product items.',
         ]);
 
-        if (empty($validated['invoice_number'])) {
-            $validated['invoice_number'] = $this->generateNextInvoiceNumber($firmId);
-        } else {
-            $existsInv = Sale::where('firm_id', $firmId)->where('invoice_number', $validated['invoice_number'])->exists();
-            if ($existsInv) {
-                $validated['invoice_number'] = $this->generateNextInvoiceNumber($firmId);
-            }
-        }
+        $validated['invoice_number'] = $this->generateNextInvoiceNumber($firmId);
 
         // Check stock availability first
-        foreach ($validated['products'] as $item) {
-            $product = Product::with(['category', 'brand'])->find($item['id']);
-            if ($product->stock_quantity < $item['qty']) {
-                $details = $product->name;
-                $meta = [];
-                if ($product->category) {
-                    $meta[] = 'Category: ' . $product->category->name;
-                }
-                if ($product->brand) {
-                    $meta[] = 'Brand: ' . $product->brand->name;
-                }
-                if (!empty($meta)) {
-                    $details .= ' (' . implode(', ', $meta) . ')';
-                }
-                $unitStr = $product->unit ? ' ' . $product->unit : '';
-
-                return back()->withInput()->with('error', 'Insufficient stock for "' . $details . '". Only ' . $product->stock_quantity . $unitStr . ' available.');
-            }
+        if ($stockError = $this->validateStockAvailability($validated['products'])) {
+            return back()->withInput()->with('error', $stockError);
         }
 
         $projectName = isset($validated['project_name']) && trim($validated['project_name']) !== ''
             ? trim($validated['project_name'])
             : null;
         $this->ensureOptionalProjectNameSchema('sales');
+        $this->ensureValidProductForeignKey('sale_items');
 
         try {
             DB::transaction(function () use ($validated, $firmId, $user, $projectName, &$sale) {
@@ -390,7 +392,7 @@ class SaleController extends Controller
         $validated = $request->validate([
             'customer_id'            => ['required', 'exists:customers,id'],
             'invoice_number'         => ['required', 'string'],
-            'project_name'           => ['nullable', 'string', 'max:255'],
+            'project_name'           => ['required', 'string', 'max:255'],
             'vehicle_number'         => ['nullable', 'string'],
             'sale_date'              => ['required', 'date'],
             'products'               => ['required', 'array', 'min:1'],
@@ -404,6 +406,7 @@ class SaleController extends Controller
             'paid_amount'            => ['required', 'numeric', 'min:0'],
             'notes'                  => ['nullable', 'string'],
         ], [
+            'project_name.required'     => 'The Project Name field is required.',
             'products.*.price.gt'       => 'Selling Price (₹) must be greater than 0 for all product items.',
             'products.*.price.required' => 'Selling Price (₹) is required for all product items.',
         ]);
@@ -416,6 +419,16 @@ class SaleController extends Controller
         }
 
         $sale->loadMissing(['customer', 'items.product']);
+
+        $restoredQtyByProduct = $sale->items
+            ->groupBy('product_id')
+            ->map(fn ($items) => (int) $items->sum('quantity'))
+            ->all();
+
+        if ($stockError = $this->validateStockAvailability($validated['products'], $restoredQtyByProduct)) {
+            return back()->withInput()->with('error', $stockError);
+        }
+
         $before = [
             'invoice_number' => $sale->invoice_number,
             'project_name'   => $sale->project_name,
@@ -431,6 +444,7 @@ class SaleController extends Controller
             ? trim($validated['project_name'])
             : null;
         $this->ensureOptionalProjectNameSchema('sales');
+        $this->ensureValidProductForeignKey('sale_items');
 
         try {
             DB::transaction(function () use ($validated, $sale, $projectName) {

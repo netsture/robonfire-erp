@@ -4,16 +4,234 @@ namespace App\Http\Controllers;
 
 use App\Models\ReturnableMaterial;
 use App\Models\ReturnableMaterialItem;
+use App\Models\Sale;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Category;
-use App\Models\Sale;
 use App\Models\TransactionAuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ReturnableMaterialController extends Controller
 {
+    private function normalizeProjectInput(?string $projectName): ?string
+    {
+        $trimmed = trim((string) ($projectName ?? ''));
+        if ($trimmed === '' || $trimmed === '__NONE__') {
+            return null;
+        }
+
+        return $trimmed;
+    }
+
+    private function projectKey(?string $projectName): string
+    {
+        $normalized = $this->normalizeProjectInput($projectName);
+
+        return $normalized === null ? '__NONE__' : mb_strtolower($normalized);
+    }
+
+    /**
+     * Build sold vs already-returned quantities per customer -> project -> product for a firm.
+     */
+    private function buildReturnableLedger(int $firmId, ?int $excludeReturnId = null): array
+    {
+        $ledger = [];
+
+        $sales = Sale::with('items')
+            ->where('firm_id', $firmId)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($sales as $sale) {
+            $customerId = (int) $sale->customer_id;
+            $displayProject = $this->normalizeProjectInput($sale->project_name);
+            $pKey = $this->projectKey($sale->project_name);
+
+            if (!isset($ledger[$customerId])) {
+                $ledger[$customerId] = ['projects' => []];
+            }
+            if (!isset($ledger[$customerId]['projects'][$pKey])) {
+                $ledger[$customerId]['projects'][$pKey] = [
+                    'key'      => $pKey,
+                    'value'    => $displayProject ?? '__NONE__',
+                    'label'    => $displayProject ?? 'General Sales (No Project)',
+                    'products' => [],
+                ];
+            }
+
+            foreach ($sale->items as $item) {
+                $productId = (int) $item->product_id;
+                if (!isset($ledger[$customerId]['projects'][$pKey]['products'][$productId])) {
+                    $ledger[$customerId]['projects'][$pKey]['products'][$productId] = [
+                        'sold_qty'      => 0,
+                        'returned_qty'  => 0,
+                        'remaining_qty' => 0,
+                    ];
+                }
+                $ledger[$customerId]['projects'][$pKey]['products'][$productId]['sold_qty'] += (int) $item->quantity;
+            }
+        }
+
+        $returnsQuery = ReturnableMaterial::with('items')
+            ->where('firm_id', $firmId);
+        if ($excludeReturnId !== null) {
+            $returnsQuery->where('id', '!=', $excludeReturnId);
+        }
+
+        foreach ($returnsQuery->get() as $ret) {
+            $customerId = (int) $ret->customer_id;
+            $pKey = $this->projectKey($ret->project_name);
+
+            foreach ($ret->items as $item) {
+                $productId = (int) $item->product_id;
+                if (isset($ledger[$customerId]['projects'][$pKey]['products'][$productId])) {
+                    $ledger[$customerId]['projects'][$pKey]['products'][$productId]['returned_qty'] += (int) $item->quantity;
+                }
+            }
+        }
+
+        foreach ($ledger as $customerId => &$custData) {
+            foreach ($custData['projects'] as $pKey => &$projData) {
+                foreach ($projData['products'] as $productId => &$qtyData) {
+                    $qtyData['remaining_qty'] = max(0, $qtyData['sold_qty'] - $qtyData['returned_qty']);
+                }
+                unset($qtyData);
+            }
+            unset($projData);
+        }
+        unset($custData);
+
+        return $ledger;
+    }
+
+    /**
+     * Build filtered customers, products, categories, projects, and returnable balance map for create/edit forms.
+     */
+    private function buildReturnableFormContext(int $firmId, ?ReturnableMaterial $editingReturn = null): array
+    {
+        $ledger = $this->buildReturnableLedger($firmId, $editingReturn?->id);
+        $returnableSalesMap = [];
+
+        foreach ($ledger as $customerId => $custData) {
+            $filteredProjects = [];
+            foreach ($custData['projects'] as $pKey => $projData) {
+                $returnableProducts = [];
+                foreach ($projData['products'] as $productId => $qtyData) {
+                    if ($qtyData['remaining_qty'] > 0) {
+                        $returnableProducts[(string) $productId] = $qtyData;
+                    }
+                }
+                if (!empty($returnableProducts)) {
+                    $filteredProjects[$pKey] = [
+                        'key'      => $projData['key'],
+                        'value'    => $projData['value'],
+                        'label'    => $projData['label'],
+                        'products' => $returnableProducts,
+                    ];
+                }
+            }
+            if (!empty($filteredProjects)) {
+                $returnableSalesMap[(string) $customerId] = [
+                    'projects' => array_values($filteredProjects),
+                ];
+            }
+        }
+
+        $eligibleCustomerIds = array_map('intval', array_keys($returnableSalesMap));
+        if ($editingReturn && !in_array((int) $editingReturn->customer_id, $eligibleCustomerIds, true)) {
+            $eligibleCustomerIds[] = (int) $editingReturn->customer_id;
+        }
+
+        $customers = empty($eligibleCustomerIds)
+            ? collect()
+            : Customer::where('status', 'active')
+                ->where('firm_id', $firmId)
+                ->whereIn('id', $eligibleCustomerIds)
+                ->orderBy('company_name')
+                ->get();
+
+        $editingProductIds = $editingReturn
+            ? $editingReturn->items->pluck('product_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+
+        $products = Product::with(['category', 'brand'])
+            ->where('firm_id', $firmId)
+            ->where(function ($q) use ($editingProductIds) {
+                $q->where('status', 'active');
+                if (!empty($editingProductIds)) {
+                    $q->orWhereIn('id', $editingProductIds);
+                }
+            })
+            ->orderBy('name')
+            ->get();
+
+        $categories = Category::where('firm_id', $firmId)->orderBy('name')->get();
+
+        $projectNames = collect($returnableSalesMap)
+            ->flatMap(fn ($c) => collect($c['projects'])->pluck('value'))
+            ->unique()
+            ->values();
+
+        return compact('customers', 'products', 'categories', 'projectNames', 'returnableSalesMap');
+    }
+
+    /**
+     * Validate that every returned item was sold to the selected customer & project and does not exceed remaining returnable qty.
+     */
+    private function validateReturnableQuantities(int $firmId, int $customerId, ?string $projectName, array $requestedItems, ?int $excludeReturnId = null): ?string
+    {
+        $ledger = $this->buildReturnableLedger($firmId, $excludeReturnId);
+        $pKey = $this->projectKey($projectName);
+        $displayProject = $this->normalizeProjectInput($projectName);
+        $projectLabel = $displayProject ? ' under Project "' . $displayProject . '"' : ' (General Sales / No Project)';
+
+        $requestedByProduct = [];
+        foreach ($requestedItems as $item) {
+            $productId = (int) $item['id'];
+            $requestedByProduct[$productId] = ($requestedByProduct[$productId] ?? 0) + (int) $item['qty'];
+        }
+
+        $products = Product::with(['category', 'brand'])
+            ->whereIn('id', array_keys($requestedByProduct))
+            ->get()
+            ->keyBy('id');
+
+        $projectLedger = $ledger[$customerId]['projects'][$pKey]['products'] ?? [];
+
+        foreach ($requestedByProduct as $productId => $requestedQty) {
+            $product = $products->get($productId);
+            $details = $product ? $product->name : ('Product #' . $productId);
+            if ($product) {
+                $meta = [];
+                if ($product->category) {
+                    $meta[] = 'Category: ' . $product->category->name;
+                }
+                if ($product->brand) {
+                    $meta[] = 'Brand: ' . $product->brand->name;
+                }
+                if (!empty($meta)) {
+                    $details .= ' (' . implode(', ', $meta) . ')';
+                }
+            }
+            $unitStr = ($product && $product->unit) ? (' ' . $product->unit) : '';
+
+            if (!isset($projectLedger[$productId]) || $projectLedger[$productId]['sold_qty'] <= 0) {
+                return 'Product "' . $details . '" was not sold to the selected Customer' . $projectLabel . ' and cannot be returned.';
+            }
+
+            $soldQty = $projectLedger[$productId]['sold_qty'];
+            $returnedQty = $projectLedger[$productId]['returned_qty'];
+            $remainingQty = $projectLedger[$productId]['remaining_qty'];
+
+            if ($requestedQty > $remainingQty) {
+                return 'Return quantity (' . $requestedQty . $unitStr . ') exceeds returnable balance for "' . $details . '"' . $projectLabel . '. Sold: ' . $soldQty . $unitStr . ', Already Returned: ' . $returnedQty . $unitStr . ', Remaining Returnable: ' . $remainingQty . $unitStr . '.';
+            }
+        }
+
+        return null;
+    }
+
     public function index(Request $request)
     {
         $user = auth()->user();
@@ -84,79 +302,28 @@ class ReturnableMaterialController extends Controller
     public function create()
     {
         $user = auth()->user();
-        $firmId = $user->firm_id ?? 1;
+        $firmId = (int) ($user->firm_id ?? 1);
 
-        $customersQuery = Customer::where('status', 'active');
-        $productsQuery = Product::with(['category', 'brand'])->where('status', 'active');
-        $categoriesQuery = Category::query();
-        $salesQuery = \App\Models\Sale::with(['customer', 'items.product.category', 'items.product.brand'])->latest();
-
-        if (!$user->isSuperAdmin()) {
-            $customersQuery->where('firm_id', $firmId);
-            $productsQuery->where('firm_id', $firmId);
-            $categoriesQuery->where('firm_id', $firmId);
-            $salesQuery->where('firm_id', $firmId);
-        }
-
-        $customers = $customersQuery->get();
-        $products = $productsQuery->get();
-        $categories = $categoriesQuery->get();
-        $sales = $salesQuery->get();
-
-        $salesProjects = \App\Models\Sale::whereNotNull('project_name')->where('project_name', '!=', '');
-        $returnsProjects = ReturnableMaterial::whereNotNull('project_name')->where('project_name', '!=', '');
-
-        if (!$user->isSuperAdmin()) {
-            $salesProjects->where('firm_id', $firmId);
-            $returnsProjects->where('firm_id', $firmId);
-        }
-
-        $projectNames = $salesProjects->pluck('project_name')
-            ->merge($returnsProjects->pluck('project_name'))
-            ->unique()
-            ->filter()
-            ->values();
-
+        $context = $this->buildReturnableFormContext($firmId);
         $autoReturnNumber = $this->generateNextReturnNumber($firmId);
 
-        return view('returnable.create', compact('customers', 'products', 'categories', 'sales', 'projectNames', 'autoReturnNumber'));
+        return view('returnable.create', array_merge($context, compact('autoReturnNumber')));
     }
 
     private function generateNextReturnNumber($firmId)
     {
-        $lastReturn = ReturnableMaterial::where('firm_id', $firmId)
-            ->where('return_number', 'LIKE', 'RET-FRM' . $firmId . '-%')
-            ->orderByRaw('CAST(SUBSTRING_INDEX(return_number, "-", -1) AS UNSIGNED) DESC')
-            ->first();
-
-        $maxSeq = 0;
-        if ($lastReturn && preg_match('/(\d+)$/', $lastReturn->return_number, $matches)) {
-            $maxSeq = (int) $matches[1];
-        }
-
-        $countSeq = ReturnableMaterial::where('firm_id', $firmId)->count();
-        $nextSeq = max($maxSeq, $countSeq) + 1;
-
-        do {
-            $candidate = 'RET-FRM' . $firmId . '-' . str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
-            $exists = ReturnableMaterial::where('firm_id', $firmId)->where('return_number', $candidate)->exists();
-            if ($exists) {
-                $nextSeq++;
-            }
-        } while ($exists);
-
-        return $candidate;
+        return $this->generateFirmYearlyCode(ReturnableMaterial::class, 'return_number', (int) $firmId, 'R', 'RT');
     }
 
     public function store(Request $request)
     {
         $user = auth()->user();
-        $firmId = $user->isSuperAdmin() ? ($request->input('firm_id') ?? 1) : $user->firm_id;
+        $firmId = (int) ($user->isSuperAdmin() ? ($request->input('firm_id') ?? 1) : $user->firm_id);
 
         $validated = $request->validate([
             'customer_id'     => ['required', 'exists:customers,id'],
             'return_number'   => ['nullable', 'string'],
-            'project_name'    => ['required', 'string'],
+            'project_name'    => ['nullable', 'string', 'max:255'],
             'return_reason'   => ['required', 'string'],
             'return_date'     => ['required', 'date'],
             'products'        => ['required', 'array', 'min:1'],
@@ -172,16 +339,18 @@ class ReturnableMaterialController extends Controller
             'products.*.price.required' => 'Selling Price (₹) is required for all returned items.',
         ]);
 
-        if (empty($validated['return_number'])) {
-            $validated['return_number'] = $this->generateNextReturnNumber($firmId);
-        } else {
-            $exists = ReturnableMaterial::where('firm_id', $firmId)->where('return_number', $validated['return_number'])->exists();
-            if ($exists) {
-                $validated['return_number'] = $this->generateNextReturnNumber($firmId);
-            }
+        $validated['return_number'] = $this->generateNextReturnNumber($firmId);
+
+        $projectName = $this->normalizeProjectInput($validated['project_name'] ?? null);
+
+        if ($returnError = $this->validateReturnableQuantities($firmId, (int) $validated['customer_id'], $projectName, $validated['products'])) {
+            return back()->withInput()->with('error', $returnError);
         }
 
-        DB::transaction(function () use ($validated, $firmId, $user, &$returnableMaterial) {
+        $this->ensureOptionalProjectNameSchema('returnable_materials');
+        $this->ensureValidProductForeignKey('returnable_material_items');
+
+        DB::transaction(function () use ($validated, $firmId, $user, $projectName, &$returnableMaterial) {
             $subtotal = 0;
             $totalTax = 0;
             $itemsData = [];
@@ -212,7 +381,7 @@ class ReturnableMaterialController extends Controller
             $returnableMaterial = ReturnableMaterial::create([
                 'firm_id'         => $firmId,
                 'return_number'   => $validated['return_number'],
-                'project_name'    => $validated['project_name'],
+                'project_name'    => $projectName,
                 'return_reason'   => $validated['return_reason'],
                 'customer_id'     => $validated['customer_id'],
                 'user_id'         => $user->id,
@@ -248,19 +417,11 @@ class ReturnableMaterialController extends Controller
             abort(403, 'Unauthorized access to edit returnable material entry.');
         }
 
-        $firmId = $returnableMaterial->firm_id;
-        $customers = Customer::where('status', 'active')->where('firm_id', $firmId)->get();
-        $products = Product::with(['category', 'brand'])->where('status', 'active')->where('firm_id', $firmId)->get();
-        $categories = Category::where('firm_id', $firmId)->get();
-        $sales = \App\Models\Sale::with(['customer', 'items.product.category', 'items.product.brand'])->where('firm_id', $firmId)->latest()->get();
-
-        $salesProjects = \App\Models\Sale::where('firm_id', $firmId)->whereNotNull('project_name')->where('project_name', '!=', '')->pluck('project_name');
-        $returnsProjects = ReturnableMaterial::where('firm_id', $firmId)->whereNotNull('project_name')->where('project_name', '!=', '')->pluck('project_name');
-        $projectNames = $salesProjects->merge($returnsProjects)->unique()->filter()->values();
-
+        $firmId = (int) $returnableMaterial->firm_id;
         $returnableMaterial->load('items.product');
+        $context = $this->buildReturnableFormContext($firmId, $returnableMaterial);
 
-        return view('returnable.edit', compact('returnableMaterial', 'customers', 'products', 'categories', 'sales', 'projectNames', 'firmId'));
+        return view('returnable.edit', array_merge($context, compact('returnableMaterial', 'firmId')));
     }
 
     public function update(Request $request, ReturnableMaterial $returnableMaterial)
@@ -273,7 +434,7 @@ class ReturnableMaterialController extends Controller
         $validated = $request->validate([
             'customer_id'            => ['required', 'exists:customers,id'],
             'return_number'          => ['required', 'string'],
-            'project_name'           => ['required', 'string'],
+            'project_name'           => ['nullable', 'string', 'max:255'],
             'return_reason'          => ['required', 'string'],
             'return_date'            => ['required', 'date'],
             'products'               => ['required', 'array', 'min:1'],
@@ -288,12 +449,21 @@ class ReturnableMaterialController extends Controller
             'notes'                  => ['nullable', 'string'],
         ]);
 
-        $firmId = $returnableMaterial->firm_id;
+        $firmId = (int) $returnableMaterial->firm_id;
 
         $existsNum = ReturnableMaterial::where('firm_id', $firmId)->where('return_number', $validated['return_number'])->where('id', '!=', $returnableMaterial->id)->exists();
         if ($existsNum) {
             return back()->withErrors(['return_number' => 'Return Slip # already exists for this firm.'])->withInput();
         }
+
+        $projectName = $this->normalizeProjectInput($validated['project_name'] ?? null);
+
+        if ($returnError = $this->validateReturnableQuantities($firmId, (int) $validated['customer_id'], $projectName, $validated['products'], $returnableMaterial->id)) {
+            return back()->withInput()->with('error', $returnError);
+        }
+
+        $this->ensureOptionalProjectNameSchema('returnable_materials');
+        $this->ensureValidProductForeignKey('returnable_material_items');
 
         $returnableMaterial->loadMissing(['customer', 'items.product']);
         $before = [
@@ -305,7 +475,7 @@ class ReturnableMaterialController extends Controller
             'items_summary'  => $returnableMaterial->items->map(fn($it) => ($it->product->name ?? 'Item') . ' (x' . $it->quantity . ')')->join(', '),
         ];
 
-        DB::transaction(function () use ($validated, $returnableMaterial) {
+        DB::transaction(function () use ($validated, $returnableMaterial, $projectName) {
             // Revert old inventory stock additions
             foreach ($returnableMaterial->items as $oldItem) {
                 Product::where('id', $oldItem->product_id)->decrement('stock_quantity', $oldItem->quantity);
@@ -345,7 +515,7 @@ class ReturnableMaterialController extends Controller
 
             $returnableMaterial->update([
                 'return_number'   => $validated['return_number'],
-                'project_name'    => $validated['project_name'],
+                'project_name'    => $projectName,
                 'return_reason'   => $validated['return_reason'],
                 'customer_id'     => $validated['customer_id'],
                 'return_date'     => $validated['return_date'],

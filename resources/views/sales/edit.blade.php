@@ -77,8 +77,8 @@
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label for="project_name" class="form-label fw-semibold text-dark">Project Name</label>
-                        <input type="text" class="form-control @error('project_name') is-invalid @enderror" id="project_name" name="project_name" value="{{ old('project_name', $sale->project_name) }}">
+                        <label for="project_name" class="form-label fw-semibold text-dark">Project Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control @error('project_name') is-invalid @enderror" id="project_name" name="project_name" value="{{ old('project_name', $sale->project_name) }}" placeholder="Enter Project Name" required>
                         @error('project_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
 
@@ -105,7 +105,7 @@
                                 <th style="min-width: 270px;">Product Item <br>(Brand) / Unique ID</th>
                                 <th style="min-width: 100px;">HSN Code</th>
                                 <th style="min-width: 60px;">Type</th>
-                                <th style="min-width: 80px;">Qty</th>
+                                <th style="min-width: 110px;">Qty</th>
                                 <th style="min-width: 110px;">Selling Price(₹)</th>
                                 <th style="min-width: 90px;">Tax (%)</th>
                                 <th style="min-width: 110px;">Total (₹)</th>
@@ -162,7 +162,10 @@
                                     </td>
                                     <td><input type="text" class="form-control form-control-sm hsn-input bg-light" readonly placeholder="HSN"></td>
                                     <td><input type="text" class="form-control form-control-sm unit-input bg-light" readonly placeholder="Type"></td>
-                                    <td><input type="number" name="products[{{ $index }}][qty]" class="form-control form-control-sm qty-input" min="1" value="{{ $qty }}" required></td>
+                                    <td>
+                                        <input type="number" name="products[{{ $index }}][qty]" class="form-control form-control-sm qty-input" min="1" value="{{ $qty }}" required>
+                                        <div class="stock-qty-hint text-muted mt-1" style="font-size: 11px;"></div>
+                                    </td>
                                     <td><input type="number" min="0" step="any" name="products[{{ $index }}][price]" class="form-control form-control-sm price-input" value="{{ $price }}" required></td>
                                     <td><input type="number" step="any" min="0" name="products[{{ $index }}][tax_percent]" class="form-control form-control-sm tax-percent-input bg-light" value="{{ $tax }}" readonly></td>
                                     <td><input type="text" class="form-control form-control-sm row-subtotal-input bg-light" readonly value="₹0"></td>
@@ -256,6 +259,7 @@ document.addEventListener('DOMContentLoaded', function() {
             category_id: "{{ $prod->category_id ?? '' }}",
             hsn: @json($prod->hsn_code ?? ''),
             unit: @json($prod->unit ?? ''),
+            stock: {{ (int)($prod->stock_quantity ?? 0) + (int)$sale->items->where('product_id', $prod->id)->sum('quantity') }},
             price: {{ (float)($prod->selling_price ?? 0) }},
             tax: {{ (float)($prod->tax_percent ?? 0) }}
         },
@@ -426,6 +430,33 @@ document.addEventListener('DOMContentLoaded', function() {
         syncPaymentStatus(false);
     }
 
+    function updateRowStockHint(row, prodId) {
+        const qtyEl = row.querySelector('.qty-input');
+        const hintEl = row.querySelector('.stock-qty-hint');
+        if (!qtyEl || !hintEl) return;
+
+        if (!prodId || !productsMap[prodId]) {
+            hintEl.textContent = '';
+            hintEl.className = 'stock-qty-hint text-muted mt-1';
+            qtyEl.classList.remove('is-invalid');
+            return;
+        }
+
+        const prod = productsMap[prodId];
+        const stock = parseInt(prod.stock ?? 0, 10);
+        const enteredQty = parseInt(qtyEl.value || '0', 10);
+        const unitStr = prod.unit ? (' ' + prod.unit) : '';
+
+        hintEl.textContent = 'Available: ' + stock + unitStr;
+        if (stock <= 0 || enteredQty > stock) {
+            hintEl.className = 'stock-qty-hint text-danger fw-semibold mt-1';
+            qtyEl.classList.toggle('is-invalid', enteredQty > stock);
+        } else {
+            hintEl.className = 'stock-qty-hint text-muted mt-1';
+            qtyEl.classList.remove('is-invalid');
+        }
+    }
+
     function filterProductsInRow(row) {
         const catSelect = row.querySelector('.category-select');
         const prodSelect = row.querySelector('.product-select');
@@ -460,6 +491,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 row.querySelector('.unit-input').value = '';
                 row.querySelector('.price-input').value = '';
                 row.querySelector('.tax-percent-input').value = '0.00';
+                updateRowStockHint(row, '');
                 calculateTotals();
             }
             ts.refreshOptions(false);
@@ -506,6 +538,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     row.querySelector('.tax-percent-input').value = parseFloat(prod.tax || 0).toFixed(2);
                 }
             }
+            updateRowStockHint(row, prodId);
         } else {
             syncSelectOption(prodSelect, '', '');
             row.querySelector('.hsn-input').value = '';
@@ -514,6 +547,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 row.querySelector('.price-input').value = '';
                 row.querySelector('.tax-percent-input').value = '0.00';
             }
+            updateRowStockHint(row, '');
         }
         calculateTotals();
     }
@@ -530,7 +564,13 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         row.querySelectorAll('.qty-input, .price-input, .tax-percent-input').forEach(input => {
-            input.addEventListener('input', calculateTotals);
+            input.addEventListener('input', function() {
+                if (input.classList.contains('qty-input')) {
+                    const pVal = prodSelect ? (prodSelect.tomselect ? prodSelect.tomselect.getValue() : prodSelect.value) : '';
+                    updateRowStockHint(row, pVal);
+                }
+                calculateTotals();
+            });
             input.addEventListener('change', calculateTotals);
         });
 
@@ -588,7 +628,10 @@ document.addEventListener('DOMContentLoaded', function() {
             </td>
             <td><input type="text" class="form-control form-control-sm hsn-input bg-light" readonly placeholder="HSN"></td>
             <td><input type="text" class="form-control form-control-sm unit-input bg-light" readonly placeholder="Type"></td>
-            <td><input type="number" name="products[${rowIndex}][qty]" class="form-control form-control-sm qty-input" min="1" value="1" required></td>
+            <td>
+                <input type="number" name="products[${rowIndex}][qty]" class="form-control form-control-sm qty-input" min="1" value="1" required>
+                <div class="stock-qty-hint text-muted mt-1" style="font-size: 11px;"></div>
+            </td>
             <td><input type="number" min="0" step="any" name="products[${rowIndex}][price]" class="form-control form-control-sm price-input" value="" placeholder="e.g. 150" required></td>
             <td><input type="number" step="any" min="0" name="products[${rowIndex}][tax_percent]" class="form-control form-control-sm tax-percent-input bg-light" value="0" readonly></td>
             <td><input type="text" class="form-control form-control-sm row-subtotal-input bg-light" readonly value="₹0"></td>
@@ -644,6 +687,15 @@ document.addEventListener('DOMContentLoaded', function() {
     const salesForm = document.getElementById('salesForm') || document.getElementById('saleForm');
     if (salesForm) {
         salesForm.addEventListener('submit', function(e) {
+            const projectNameEl = document.getElementById('project_name');
+            if (projectNameEl && !projectNameEl.value.trim()) {
+                e.preventDefault();
+                e.stopPropagation();
+                alert('Please enter a Project Name.');
+                projectNameEl.focus();
+                return false;
+            }
+
             const rows = document.querySelectorAll('.item-row');
             for (let i = 0; i < rows.length; i++) {
                 const row = rows[i];

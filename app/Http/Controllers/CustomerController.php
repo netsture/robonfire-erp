@@ -155,8 +155,8 @@ class CustomerController extends Controller
             abort(403, 'Unauthorized access to firm record.');
         }
 
-        $customer->load('sales');
-        return view('customers.show', compact('customer'));
+        $sales = $customer->sales()->latest()->paginate(5)->withQueryString();
+        return view('customers.show', compact('customer', 'sales'));
     }
 
     public function edit(Customer $customer)

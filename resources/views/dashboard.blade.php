@@ -18,93 +18,105 @@
             @endif
         </form>
     @else
-        <a href="{{ route('sales.index') }}" class="btn btn-primary rounded-pill px-3 shadow-sm font-outfit fw-medium">
-            <i class="bi bi-cart-plus me-1"></i> New Sales Order
+        <a href="{{ route('purchases.index') }}" target="_blank" class="btn btn-warning text-dark rounded-pill px-3 shadow-sm font-outfit fw-medium">
+            <i class="bi bi-bag-plus me-1"></i> New Purchases Order
         </a>
-        <a href="{{ route('purchases.index') }}" class="btn btn-warning text-dark rounded-pill px-3 shadow-sm font-outfit fw-medium">
-            <i class="bi bi-bag-plus me-1"></i> New Purchase Order
+        <a href="{{ route('sales.index') }}" target="_blank" class="btn btn-primary rounded-pill px-3 shadow-sm font-outfit fw-medium">
+            <i class="bi bi-cart-plus me-1"></i> New Sales Order
         </a>
     @endif
 @endsection
 
 @section('content')
 
+@php
+    $dashboardFirmFilter = request()->filled('firm_id') ? ['firm_id' => request('firm_id')] : [];
+@endphp
+
 <!-- Metric Cards Row -->
 <div class="row g-3 mb-4">
     <!-- Total Purchases -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card card-custom border-0 h-100 p-3 text-white" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <span class="fw-bold small text-uppercase tracking-wider" style="color: #ffffff !important;">Total Purchases</span>
-                    <h3 class="fw-bold font-outfit mt-2 mb-1" style="color: #ffffff !important;">₹{{ number_format($totalPurchasesAmount, 2) }}</h3>
-                    <span class="badge bg-white fw-bold rounded-pill" style="color: #0284c7;">
-                        <i class="bi bi-cart-check me-1"></i>Active Procurement
-                    </span>
-                </div>
-                <div class="metric-icon dark-symbol-avatar shadow-sm" style="background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
-                    <i class="bi bi-truck fs-3"></i>
+        <a href="{{ route('purchases.index', $dashboardFirmFilter) }}" target="_blank" class="text-decoration-none d-block h-100">
+            <div class="card card-custom border-0 h-100 p-3 text-white" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); cursor: pointer;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="fw-bold small text-uppercase tracking-wider" style="color: #ffffff !important;">Total Purchases</span>
+                        <h3 class="fw-bold font-outfit mt-2 mb-1" style="color: #ffffff !important;">₹{{ number_format($totalPurchasesAmount, 2) }}</h3>
+                        <span class="badge bg-white fw-bold rounded-pill" style="color: #0284c7;">
+                            <i class="bi bi-cart-check me-1"></i>Active Procurement
+                        </span>
+                    </div>
+                    <div class="metric-icon dark-symbol-avatar shadow-sm" style="background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
+                        <i class="bi bi-truck fs-3"></i>
+                    </div>
                 </div>
             </div>
-        </div>
+        </a>
     </div>
 
     <!-- Total Revenue -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card card-custom border-0 h-100 p-3 text-white" style="background: linear-gradient(135deg, #10b981 0%, #047857 100%);">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <span class="fw-bold small text-uppercase tracking-wider" style="color: #ffffff !important;">Total Sales</span>
-                    <h3 class="fw-bold font-outfit mt-2 mb-1" style="color: #ffffff !important;">₹{{ number_format($totalSalesAmount, 2) }}</h3>
-                    <span class="badge bg-white text-success fw-bold rounded-pill">
-                        <i class="bi bi-arrow-up-right me-1"></i>+14.2% MoM
-                    </span>
-                </div>
-                <div class="metric-icon dark-symbol-avatar shadow-sm" style="background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
-                    <i class="bi bi-currency-rupee fs-3"></i>
+        <a href="{{ route('sales.index', $dashboardFirmFilter) }}" target="_blank" class="text-decoration-none d-block h-100">
+            <div class="card card-custom border-0 h-100 p-3 text-white" style="background: linear-gradient(135deg, #10b981 0%, #047857 100%); cursor: pointer;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="fw-bold small text-uppercase tracking-wider" style="color: #ffffff !important;">Total Sales</span>
+                        <h3 class="fw-bold font-outfit mt-2 mb-1" style="color: #ffffff !important;">₹{{ number_format($totalSalesAmount, 2) }}</h3>
+                        <span class="badge bg-white text-success fw-bold rounded-pill">
+                            <i class="bi bi-arrow-up-right me-1"></i>+14.2% MoM
+                        </span>
+                    </div>
+                    <div class="metric-icon dark-symbol-avatar shadow-sm" style="background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
+                        <i class="bi bi-currency-rupee fs-3"></i>
+                    </div>
                 </div>
             </div>
-        </div>
+        </a>
     </div>
 
     <!-- Total Products -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card card-custom border-0 h-100 p-3 text-white" style="background: linear-gradient(135deg, #6f42c1 0%, #4c1d95 100%);">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <span class="fw-bold small text-uppercase tracking-wider" style="color: #ffffff !important;">Total Products</span>
-                    <h3 class="fw-bold font-outfit mt-2 mb-1" style="color: #ffffff !important;">{{ number_format($totalProductsCount) }}</h3>
-                    <span class="badge bg-white text-dark fw-bold rounded-pill"><i class="bi bi-box-seam me-1"></i>In Product List</span>
-                </div>
-                <div class="metric-icon dark-symbol-avatar shadow-sm" style="background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
-                    <i class="bi bi-boxes fs-3"></i>
+        <a href="{{ route('products.index', $dashboardFirmFilter) }}" target="_blank" class="text-decoration-none d-block h-100">
+            <div class="card card-custom border-0 h-100 p-3 text-white" style="background: linear-gradient(135deg, #6f42c1 0%, #4c1d95 100%); cursor: pointer;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="fw-bold small text-uppercase tracking-wider" style="color: #ffffff !important;">Total Products</span>
+                        <h3 class="fw-bold font-outfit mt-2 mb-1" style="color: #ffffff !important;">{{ number_format($totalProductsCount) }}</h3>
+                        <span class="badge bg-white text-dark fw-bold rounded-pill"><i class="bi bi-box-seam me-1"></i>In Product List</span>
+                    </div>
+                    <div class="metric-icon dark-symbol-avatar shadow-sm" style="background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
+                        <i class="bi bi-boxes fs-3"></i>
+                    </div>
                 </div>
             </div>
-        </div>
+        </a>
     </div>
 
     <!-- Low Stock Warnings -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card card-custom border-0 h-100 p-3 text-white" style="background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);">
-            <div class="d-flex align-items-center justify-content-between">
-                <div>
-                    <span class="fw-bold small text-uppercase tracking-wider" style="color: #ffffff !important;">Low Stock Warnings</span>
-                    <h3 class="fw-bold font-outfit mt-2 mb-1" style="color: #ffffff !important;">{{ $lowStockCount }}</h3>
-                    @if($lowStockCount > 0)
-                        <span class="badge bg-white text-danger fw-bold rounded-pill">
-                            <i class="bi bi-exclamation-triangle me-1"></i>Requires Restock
-                        </span>
-                    @else
-                        <span class="badge bg-white text-success fw-bold rounded-pill">
-                            <i class="bi bi-shield-check me-1"></i>Inventory Healthy
-                        </span>
-                    @endif
-                </div>
-                <div class="metric-icon dark-symbol-avatar shadow-sm" style="background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
-                    <i class="bi bi-exclamation-diamond fs-3"></i>
+        <a href="{{ route('products.index', array_merge($dashboardFirmFilter, ['low_stock' => 1])) }}" target="_blank" class="text-decoration-none d-block h-100">
+            <div class="card card-custom border-0 h-100 p-3 text-white" style="background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); cursor: pointer;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="fw-bold small text-uppercase tracking-wider" style="color: #ffffff !important;">Low Stock Warnings</span>
+                        <h3 class="fw-bold font-outfit mt-2 mb-1" style="color: #ffffff !important;">{{ $lowStockCount }}</h3>
+                        @if($lowStockCount > 0)
+                            <span class="badge bg-white text-danger fw-bold rounded-pill">
+                                <i class="bi bi-exclamation-triangle me-1"></i>Requires Restock
+                            </span>
+                        @else
+                            <span class="badge bg-white text-success fw-bold rounded-pill">
+                                <i class="bi bi-shield-check me-1"></i>Inventory Healthy
+                            </span>
+                        @endif
+                    </div>
+                    <div class="metric-icon dark-symbol-avatar shadow-sm" style="background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
+                        <i class="bi bi-exclamation-diamond fs-3"></i>
+                    </div>
                 </div>
             </div>
-        </div>
+        </a>
     </div>
 </div>
 
@@ -122,7 +134,7 @@
                     <span class="badge px-3 py-2 rounded-pill fw-semibold" style="background-color: #0f172a !important; color: #ffffff !important;">
                         <i class="bi bi-calendar3 me-1 text-warning"></i> Last 6 Months
                     </span>
-                    <a href="{{ route('reports.sales') }}" class="btn btn-sm btn-primary text-white rounded-pill px-3 fw-medium shadow-sm">
+                    <a href="{{ route('reports.sales') }}" target="_blank" class="btn btn-sm btn-primary text-white rounded-pill px-3 fw-medium shadow-sm">
                         <i class="bi bi-bar-chart-line me-1"></i> Full Report
                     </a>
                 </div>
@@ -139,7 +151,7 @@
             <h5 class="fw-bold font-outfit mb-3 text-dark">ERP Shortcuts</h5>
             
             <div class="list-group list-group-flush gap-2 border-0 flex-grow-1 d-flex flex-column justify-content-between">
-                <a href="{{ route('customers.index') }}" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
+                <a href="{{ route('customers.index') }}" target="_blank" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center">
                         <div class="rounded-circle dark-symbol-avatar dark-symbol-customer me-3" style="width: 42px; height: 42px;">
                             <i class="bi bi-people fs-5"></i>
@@ -152,7 +164,7 @@
                     <i class="bi bi-chevron-right text-muted"></i>
                 </a>
 
-                <a href="{{ route('suppliers.index') }}" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
+                <a href="{{ route('suppliers.index') }}" target="_blank" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center">
                         <div class="rounded-circle dark-symbol-avatar dark-symbol-supplier me-3" style="width: 42px; height: 42px;">
                             <i class="bi bi-truck fs-5"></i>
@@ -165,20 +177,33 @@
                     <i class="bi bi-chevron-right text-muted"></i>
                 </a>
 
-                <a href="{{ route('products.index') }}" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
+                <a href="{{ route('products.create') }}" target="_blank" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center">
                         <div class="rounded-circle dark-symbol-avatar dark-symbol-product me-3" style="width: 42px; height: 42px;">
                             <i class="bi bi-box-seam fs-5"></i>
                         </div>
                         <div>
-                            <div class="fw-semibold text-dark">Add New Product</div>
+                            <div class="fw-semibold text-dark">Add New Products</div>
                             <div class="text-muted small">Update price & alert thresholds</div>
                         </div>
                     </div>
                     <i class="bi bi-chevron-right text-muted"></i>
                 </a>
 
-                <a href="{{ route('sales.index') }}" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
+                 <a href="{{ route('purchases.create') }}" target="_blank" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <div class="rounded-circle dark-symbol-avatar dark-symbol-supplier me-3" style="width: 42px; height: 42px;">
+                            <i class="bi bi-receipt-cutoff fs-5"></i>
+                        </div>
+                        <div>
+                            <div class="fw-semibold text-dark">Create Purchases Order</div>
+                            <div class="text-muted small">Log vendor purchase orders & inventory</div>
+                        </div>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                </a>
+
+                <a href="{{ route('sales.create') }}" target="_blank" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center">
                         <div class="rounded-circle dark-symbol-avatar dark-symbol-customer me-3" style="width: 42px; height: 42px;">
                             <i class="bi bi-cart-plus fs-5"></i>
@@ -189,20 +214,7 @@
                         </div>
                     </div>
                     <i class="bi bi-chevron-right text-muted"></i>
-                </a>
-
-                <a href="{{ route('purchases.index') }}" class="list-group-item list-group-item-action border rounded-3 p-3 d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center">
-                        <div class="rounded-circle dark-symbol-avatar dark-symbol-supplier me-3" style="width: 42px; height: 42px;">
-                            <i class="bi bi-receipt-cutoff fs-5"></i>
-                        </div>
-                        <div>
-                            <div class="fw-semibold text-dark">Create Purchase Order</div>
-                            <div class="text-muted small">Log vendor purchase orders & inventory</div>
-                        </div>
-                    </div>
-                    <i class="bi bi-chevron-right text-muted"></i>
-                </a>
+                </a>               
             </div>
         </div>
     </div>

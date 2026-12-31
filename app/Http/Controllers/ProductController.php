@@ -23,6 +23,10 @@ class ProductController extends Controller
             $query->where('products.firm_id', $request->firm_id);
         }
 
+        if ($request->filled('product_id')) {
+            $query->where('products.id', $request->product_id);
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -125,17 +129,23 @@ class ProductController extends Controller
 
         $catQuery = Category::orderBy('name');
         $brandQuery = Brand::orderBy('name');
+        $filterProductsQuery = Product::with(['category', 'brand'])->orderBy('name');
         if (!$user->isSuperAdmin()) {
             $catQuery->where('firm_id', $user->firm_id);
             $brandQuery->where('firm_id', $user->firm_id);
+            $filterProductsQuery->where('firm_id', $user->firm_id);
         }
 
-        $categories = $catQuery->get();
-        $brands = $brandQuery->get();
+        $allCategories = $catQuery->get();
+        $allBrands = $brandQuery->get();
+        $filterProducts = $filterProductsQuery->get();
+
+        $categories = $allCategories;
+        $brands = $allBrands;
 
         if ($user->isSuperAdmin()) {
-            $categories = $categories->unique(fn ($cat) => mb_strtolower(trim($cat->name)))->values();
-            $brands = $brands->unique(fn ($brand) => mb_strtolower(trim($brand->name)))->values();
+            $categories = $allCategories->unique(fn ($cat) => mb_strtolower(trim($cat->name)))->values();
+            $brands = $allBrands->unique(fn ($brand) => mb_strtolower(trim($brand->name)))->values();
         }
 
         $firms = $user->isSuperAdmin() ? \App\Models\Firm::all() : collect();
@@ -144,6 +154,9 @@ class ProductController extends Controller
             'products',
             'categories',
             'brands',
+            'allCategories',
+            'allBrands',
+            'filterProducts',
             'firms',
             'selectedCategoryName',
             'selectedBrandName'

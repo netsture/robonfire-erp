@@ -270,11 +270,16 @@ class ReportController extends Controller
             $query->where('products.brand_id', $request->brand_id);
         }
 
+        if ($request->filled('product_id')) {
+            $query->where('products.id', $request->product_id);
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('products.name', 'like', "%{$search}%")
-                  ->orWhere('products.hsn_code', 'like', "%{$search}%");
+                  ->orWhere('products.hsn_code', 'like', "%{$search}%")
+                  ->orWhere('products.product_identifier', 'like', "%{$search}%");
             });
         }
 
@@ -328,15 +333,18 @@ class ReportController extends Controller
         $lowStockCount = $products->filter(fn($p) => $p->stock_quantity <= $p->alert_quantity && $p->stock_quantity > 0)->count();
         $outOfStockCount = $products->filter(fn($p) => $p->stock_quantity <= 0)->count();
 
-        // Categories and Brands for filter dropdowns
-        $catQuery = \App\Models\Category::query();
-        $brandQuery = \App\Models\Brand::query();
+        // Categories, Brands, and Products for cascading filter dropdowns
+        $catQuery = \App\Models\Category::orderBy('name');
+        $brandQuery = \App\Models\Brand::orderBy('name');
+        $filterProductsQuery = Product::with(['category', 'brand'])->orderBy('name');
         if (!$user->isSuperAdmin()) {
             $catQuery->where('firm_id', $user->firm_id);
             $brandQuery->where('firm_id', $user->firm_id);
+            $filterProductsQuery->where('firm_id', $user->firm_id);
         }
         $categories = $catQuery->get();
         $brands = $brandQuery->get();
+        $filterProducts = $filterProductsQuery->get();
 
         $firms = [];
         if ($user->isSuperAdmin()) {
@@ -354,6 +362,7 @@ class ReportController extends Controller
             'outOfStockCount',
             'categories',
             'brands',
+            'filterProducts',
             'firms'
         ));
     }
@@ -580,7 +589,7 @@ class ReportController extends Controller
 
                 $movementHistory->push([
                     'timestamp' => $pi->purchase->purchase_date ? \Carbon\Carbon::parse($pi->purchase->purchase_date)->format('Y-m-d') : $pi->created_at->format('Y-m-d'),
-                    'raw_date'  => $pi->purchase->purchase_date ?? $pi->created_at,
+                    'raw_date'  => $pi->purchase->created_at ?? $pi->purchase->purchase_date ?? $pi->created_at,
                     'type'      => 'Purchase',
                     'badge_class' => 'bg-primary text-white',
                     'direction' => 'IN',
@@ -612,7 +621,7 @@ class ReportController extends Controller
 
                 $movementHistory->push([
                     'timestamp' => $si->sale->sale_date ? \Carbon\Carbon::parse($si->sale->sale_date)->format('Y-m-d') : $si->created_at->format('Y-m-d'),
-                    'raw_date'  => $si->sale->sale_date ?? $si->created_at,
+                    'raw_date'  => $si->sale->created_at ?? $si->sale->sale_date ?? $si->created_at,
                     'type'      => 'Sale',
                     'badge_class' => 'bg-success text-white',
                     'direction' => 'OUT',
@@ -644,7 +653,7 @@ class ReportController extends Controller
 
                 $movementHistory->push([
                     'timestamp' => $ri->returnableMaterial->return_date ? \Carbon\Carbon::parse($ri->returnableMaterial->return_date)->format('Y-m-d') : $ri->created_at->format('Y-m-d'),
-                    'raw_date'  => $ri->returnableMaterial->return_date ?? $ri->created_at,
+                    'raw_date'  => $ri->returnableMaterial->created_at ?? $ri->returnableMaterial->return_date ?? $ri->created_at,
                     'type'      => 'Returnable',
                     'badge_class' => 'bg-warning text-dark',
                     'direction' => 'IN',
@@ -1161,11 +1170,15 @@ class ReportController extends Controller
         if ($request->filled('brand_id')) {
             $query->where('products.brand_id', $request->brand_id);
         }
+        if ($request->filled('product_id')) {
+            $query->where('products.id', $request->product_id);
+        }
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('products.name', 'like', "%{$search}%")
-                  ->orWhere('products.hsn_code', 'like', "%{$search}%");
+                  ->orWhere('products.hsn_code', 'like', "%{$search}%")
+                  ->orWhere('products.product_identifier', 'like', "%{$search}%");
             });
         }
         if ($request->filled('stock_status')) {
@@ -1250,7 +1263,7 @@ class ReportController extends Controller
                 $summary['total_purchased_amount'] += $pi->subtotal;
                 $movementHistory->push([
                     'timestamp' => $pi->purchase->purchase_date ? \Carbon\Carbon::parse($pi->purchase->purchase_date)->format('d-m-Y') : $pi->created_at->format('d-m-Y'),
-                    'raw_date'  => $pi->purchase->purchase_date ?? $pi->created_at,
+                    'raw_date'  => $pi->purchase->created_at ?? $pi->purchase->purchase_date ?? $pi->created_at,
                     'type'      => 'Purchase',
                     'badge_class' => 'bg-primary text-white',
                     'direction' => 'IN',
@@ -1277,7 +1290,7 @@ class ReportController extends Controller
                 $summary['total_sold_amount'] += $si->subtotal;
                 $movementHistory->push([
                     'timestamp' => $si->sale->sale_date ? \Carbon\Carbon::parse($si->sale->sale_date)->format('d-m-Y') : $si->created_at->format('d-m-Y'),
-                    'raw_date'  => $si->sale->sale_date ?? $si->created_at,
+                    'raw_date'  => $si->sale->created_at ?? $si->sale->sale_date ?? $si->created_at,
                     'type'      => 'Sale',
                     'badge_class' => 'bg-success text-white',
                     'direction' => 'OUT',
@@ -1304,7 +1317,7 @@ class ReportController extends Controller
                 $summary['total_returned_amount'] += $ri->subtotal;
                 $movementHistory->push([
                     'timestamp' => $ri->returnableMaterial->return_date ? \Carbon\Carbon::parse($ri->returnableMaterial->return_date)->format('d-m-Y') : $ri->created_at->format('d-m-Y'),
-                    'raw_date'  => $ri->returnableMaterial->return_date ?? $ri->created_at,
+                    'raw_date'  => $ri->returnableMaterial->created_at ?? $ri->returnableMaterial->return_date ?? $ri->created_at,
                     'type'      => 'Returnable',
                     'badge_class' => 'bg-warning text-dark',
                     'direction' => 'IN',

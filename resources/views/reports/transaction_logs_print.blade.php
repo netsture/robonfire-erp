@@ -5,64 +5,9 @@
     <title>Transaction Audit Log Report - {{ auth()->user()->firm->name ?? 'ERP Solution' }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    @include('partials.directory_print_styles')
     <style>
-        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 2rem; background: #fff; color: #1e293b; }
-        .invoice-card { max-width: 1000px; margin: 0 auto; border: 1px solid #cbd5e1; padding: 2rem; border-radius: 0.75rem; }
-        .invoice-header-bg { background: linear-gradient(135deg, #0f172a 0%, #0e7490 100%); color: #fff; padding: 1.25rem 1.5rem; border-radius: 0.5rem; margin-bottom: 1.5rem; }
-        .table td, .table th { padding: 0.45rem 0.5rem; font-size: 11px; }
-        
-        @media print {
-            @page {
-                size: A4 portrait;
-                margin: 8mm 10mm;
-            }
-            *, ::after, ::before {
-                box-sizing: border-box !important;
-            }
-            .no-print { display: none !important; }
-            body { padding: 0 !important; margin: 0 !important; background: #fff !important; }
-            .invoice-card {
-                border: 1px solid #cbd5e1 !important;
-                padding: 1.25rem !important;
-                max-width: 100% !important;
-                margin: 0 !important;
-                border-radius: 0.5rem !important;
-            }
-            .row {
-                margin-left: 0 !important;
-                margin-right: 0 !important;
-            }
-            .invoice-header-bg {
-                padding: 1rem !important;
-                margin-bottom: 1rem !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-            .table {
-                margin-bottom: 1rem !important;
-                width: 100% !important;
-                border-collapse: collapse !important;
-            }
-            .table-bordered,
-            .table-bordered th,
-            .table-bordered td {
-                border: 1px solid #cbd5e1 !important;
-            }
-            .table td, .table th {
-                padding: 0.3rem 0.45rem !important;
-                font-size: 10px !important;
-            }
-            tr {
-                page-break-inside: avoid !important;
-            }
-            thead {
-                display: table-header-group;
-            }
-            .bg-light, .badge, .table-light {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-        }
+        .invoice-header-bg { background: linear-gradient(135deg, #0f172a 0%, #0e7490 100%) !important; }
     </style>
 </head>
 <body>
@@ -78,23 +23,19 @@
                 <span class="small opacity-75">Purchases, Sales & Returns Activity Audit Report</span>
             </div>
             <div class="text-end">
-                <h4 class="fw-bold mb-0 text-uppercase">Transaction Audit</h4>
+                <h4 class="fw-bold mb-0">Transaction Audit</h4>
                 <span class="font-monospace opacity-75">Generated: {{ now()->timezone('Asia/Kolkata')->format('d M Y, h:i A') }} IST</span>
             </div>
         </div>
 
-        <div class="row mb-3">
-            <div class="col-12">
-                <span class="text-muted small fw-bold text-uppercase">AUDIT SCOPE:</span>
-                <h6 class="fw-bold text-dark mt-1 mb-1">
-                    {{ $selectedUser ? 'Filtered by User: ' . $selectedUser->name . ' (' . ucfirst($selectedUser->role) . ')' : 'All System Users & Transactions' }}
-                </h6>
-            </div>
+        <div class="border rounded px-3 py-2 mb-2 bg-light d-flex align-items-center gap-2 report-scope-box">
+            <span class="small fw-bold text-dark text-uppercase">Audit Scope:</span>
+            <span class="fw-bold text-dark">{{ $selectedUser ? 'Filtered by User: ' . $selectedUser->name . ' (' . ucfirst($selectedUser->role) . ')' : 'All System Users & Transactions' }}</span>
         </div>
 
-        <div class="row mb-4">
+        <div class="row mb-3 report-summary-row">
             <div class="col-12">
-                <div class="border rounded p-3 bg-light text-center">
+                <div class="border rounded p-2 bg-light text-center report-summary-box">
                     <div class="row fw-bold">
                         <div class="col-3">Total Logs: {{ number_format($totalLogs) }}</div>
                         <div class="col-3 border-start border-end text-success">Entries: {{ number_format($totalCreated) }}</div>
@@ -110,7 +51,7 @@
                 <thead class="table-light">
                     <tr>
                         <th style="width: 40px;">#</th>
-                        <th style="width: 135px;">Date & Time (IST)</th>
+                        <th class="text-center text-nowrap" style="width: 85px;">Date</th>
                         <th style="width: 80px;">Module</th>
                         <th style="width: 70px;">Action</th>
                         <th>Ref # / Project</th>
@@ -123,8 +64,8 @@
                     @forelse($logs as $index => $log)
                         <tr>
                             <td class="text-center fw-bold text-muted">{{ $index + 1 }}</td>
-                            <td class="font-monospace small">
-                                {{ $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
+                            <td class="text-center font-monospace small text-nowrap">
+                                {{ $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y') : 'N/A' }}
                             </td>
                             <td>
                                 <span class="badge text-uppercase {{ $log->module === 'purchase' ? 'bg-primary' : ($log->module === 'sale' ? 'bg-success' : 'bg-warning text-dark') }}">

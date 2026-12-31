@@ -59,10 +59,10 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($customer->sales as $sale)
+                @forelse($sales as $sale)
                     <tr>
                         <td class="fw-bold text-dark">#{{ $sale->invoice_number }}</td>
-                        <td class="small text-muted">{{ $sale->created_at->format('d-m-Y') }}</td>
+                        <td class="small text-muted">{{ $sale->created_at ? $sale->created_at->format('d-m-Y') : 'N/A' }}</td>
                         <td>
                             @if($sale->payment_status === 'paid')
                                 <span class="badge bg-success text-white rounded-pill px-3 py-1">PAID</span>
@@ -89,6 +89,11 @@
             </tbody>
         </table>
     </div>
+    @if($sales->hasPages())
+        <div class="pt-3 mt-2 border-top">
+            {{ $sales->links() }}
+        </div>
+    @endif
 </div>
 
 @endsection

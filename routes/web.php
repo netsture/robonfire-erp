@@ -53,7 +53,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
     Route::get('/suppliers/print', [SupplierController::class, 'printReport'])->name('suppliers.print');
     Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+    Route::get('/categories/print', [CategoryController::class, 'printReport'])->name('categories.print');
     Route::get('/brands', [BrandController::class, 'index'])->name('brands.index');
+    Route::get('/brands/print', [BrandController::class, 'printReport'])->name('brands.print');
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/print', [ProductController::class, 'printReport'])->name('products.print');
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');

@@ -167,8 +167,13 @@
                     <tr>
                         <td class="ps-4 fw-bold text-muted">{{ $logs->firstItem() + $index }}</td>
                         <td>
-                            <div class="fw-semibold text-dark font-monospace small">
-                                {{ $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
+                            @php $dtIst = $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata') : null; @endphp
+                            <div class="fw-semibold text-dark font-monospace small text-nowrap" style="color: #000000 !important;">
+                                @if($dtIst)
+                                    {{ $dtIst->format('d-m-Y') }}<br>{{ $dtIst->format('h:i A') }}
+                                @else
+                                    N/A
+                                @endif
                             </div>
                         </td>
                         <td>

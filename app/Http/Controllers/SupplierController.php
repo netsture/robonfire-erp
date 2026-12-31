@@ -155,8 +155,8 @@ class SupplierController extends Controller
             abort(403, 'Unauthorized access to firm record.');
         }
 
-        $supplier->load('purchases');
-        return view('suppliers.show', compact('supplier'));
+        $purchases = $supplier->purchases()->latest()->paginate(5)->withQueryString();
+        return view('suppliers.show', compact('supplier', 'purchases'));
     }
 
     public function edit(Supplier $supplier)

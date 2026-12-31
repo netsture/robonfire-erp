@@ -5,6 +5,9 @@
 @section('page_subtitle', 'Manage manufacturers, product brands, and catalog lines')
 
 @section('header_actions')
+    <a href="{{ route('brands.print', request()->query()) }}" target="_blank" class="btn btn-outline-secondary rounded-pill px-3 font-outfit fw-medium me-2 no-print">
+        <i class="bi bi-printer me-1"></i> Print Report
+    </a>
     @if(!auth()->user()->isSuperAdmin())
         <button type="button" class="btn btn-primary rounded-pill px-3 font-outfit fw-medium" data-bs-toggle="modal" data-bs-target="#createBrandModal">
             <i class="bi bi-patch-check me-1"></i> Add New Brand
@@ -43,9 +46,13 @@
                         <i class="bi bi-award-fill fs-4"></i>
                     </div>
                     <div class="text-end">
-                        <span class="badge bg-light text-dark border rounded-pill px-3 py-1">
-                            <i class="bi bi-box-seam me-1"></i>{{ $brand->products_count }} Products
-                        </span>
+                        <button type="button"
+                                class="btn btn-sm bg-light text-dark border rounded-pill px-3 py-1 fw-semibold group-products-btn"
+                                data-bs-toggle="modal"
+                                data-bs-target="#brandProductsModal_{{ $brand->id }}"
+                                title="View products for {{ $brand->name }}">
+                            <i class="bi bi-box-seam me-1 text-primary"></i>{{ $brand->products_count }} Products
+                        </button>
                         @if(auth()->user()->isSuperAdmin())
                             <div class="mt-1"><span class="badge bg-light text-dark border me-1">{{ $brand->firm->name ?? 'N/A' }}</span></div>
                         @endif
@@ -57,8 +64,8 @@
 
                 <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center">
                     <div class="d-flex flex-column gap-1">
-                        <span class="text-muted small font-monospace">slug: {{ $brand->slug }}</span>
-                        <span class="text-muted small"><i class="bi bi-calendar-event me-1"></i>Created: {{ $brand->created_at ? $brand->created_at->format('d-m-Y') : 'N/A' }}</span>
+                        <span class="text-dark small font-monospace" style="color: #000000 !important;">slug: {{ $brand->slug }}</span>
+                        <span class="text-dark small" style="color: #000000 !important;"><i class="bi bi-calendar-event me-1"></i>Created Date: {{ $brand->created_at ? $brand->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}</span>
                     </div>
                     @if(!auth()->user()->isSuperAdmin())
                         <div class="btn-group align-self-end">
@@ -116,6 +123,19 @@
                 </div>
             </div>
         </div>
+
+        @include('partials.group_products_modal', [
+            'modalId' => 'brandProductsModal_' . $brand->id,
+            'groupName' => $brand->name,
+            'firmName' => $brand->firm->name ?? 'N/A',
+            'iconClass' => 'bi-award-fill',
+            'avatarClass' => 'dark-symbol-brand',
+            'productsCount' => $brand->products_count,
+            'products' => $brand->products,
+            'relationType' => 'brand',
+            'productsPageUrl' => route('products.index', array_filter(['brand_id' => $brand->id, 'firm_id' => auth()->user()->isSuperAdmin() ? $brand->firm_id : null])),
+            'emptyMessage' => 'No products found for this brand.',
+        ])
     @empty
         <div class="col-12 text-center py-5 text-muted">
             <i class="bi bi-award fs-1 d-block mb-2 text-secondary"></i>

@@ -71,7 +71,7 @@
 
                     <div class="col-12 col-md-3">
                         <label for="invoice_number" class="form-label fw-semibold text-dark">Challan No <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control font-monospace @error('invoice_number') is-invalid @enderror" id="invoice_number" name="invoice_number" value="{{ old('invoice_number', $autoInvoice) }}" placeholder="" required>
+                        <input type="text" class="form-control font-monospace bg-light @error('invoice_number') is-invalid @enderror" id="invoice_number" name="invoice_number" value="{{ $autoInvoice }}" readonly tabindex="-1" style="cursor: not-allowed;" required>
                         @error('invoice_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
 
@@ -81,8 +81,8 @@
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label for="project_name" class="form-label fw-semibold text-dark">Project Name</label>
-                        <input type="text" class="form-control @error('project_name') is-invalid @enderror" id="project_name" name="project_name" value="{{ old('project_name') }}" placeholder="">
+                        <label for="project_name" class="form-label fw-semibold text-dark">Project Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control @error('project_name') is-invalid @enderror" id="project_name" name="project_name" value="{{ old('project_name') }}" placeholder="Enter Project Name" required>
                         @error('project_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
 
@@ -109,7 +109,7 @@
                                 <th style="min-width: 270px;">Product Item <br>(Brand) / Unique ID</th>
                                 <th style="min-width: 100px;">HSN Code</th>
                                 <th style="min-width: 60px;">Type</th>
-                                <th style="min-width: 80px;">Qty</th>
+                                <th style="min-width: 110px;">Qty</th>
                                 <th style="min-width: 110px;">Selling Price(₹)</th>
                                 <th style="min-width: 90px;">Tax (%)</th>
                                 <th style="min-width: 110px;">Total (₹)</th>
@@ -158,9 +158,10 @@
                                         </td>
                                         <td>
                                             <input type="number" name="products[{{ $index }}][qty]" class="form-control form-control-sm qty-input" min="1" value="{{ $oldProduct['qty'] ?? 1 }}" required>
+                                            <div class="stock-qty-hint text-muted mt-1" style="font-size: 11px;"></div>
                                         </td>
                                         <td>
-                                            <input type="number" min="0" step="any" name="products[{{ $index }}][price]" class="form-control form-control-sm price-input" value="{{ $oldProduct['price'] ?? '' }}" placeholder="e.g. 150" required>
+                                            <input type="number" min="0" step="any" name="products[{{ $index }}][price]" class="form-control form-control-sm price-input" value="{{ $oldProduct['price'] ?? '1' }}" placeholder="e.g. 150" required>
                                         </td>
                                         <td>
                                             <input type="number" step="any" min="0" name="products[{{ $index }}][tax_percent]" class="form-control form-control-sm tax-percent-input bg-light" value="{{ $oldProduct['tax_percent'] ?? '0' }}" readonly>
@@ -210,9 +211,10 @@
                                     </td>
                                     <td>
                                         <input type="number" name="products[0][qty]" class="form-control form-control-sm qty-input" min="1" value="1" required>
+                                        <div class="stock-qty-hint text-muted mt-1" style="font-size: 11px;"></div>
                                     </td>
                                     <td>
-                                        <input type="number" min="0" step="any" name="products[0][price]" class="form-control form-control-sm price-input" value="" placeholder="e.g. 150" required>
+                                        <input type="number" min="0" step="any" name="products[0][price]" class="form-control form-control-sm price-input" value="1" placeholder="e.g. 150" required>
                                     </td>
                                     <td>
                                         <input type="number" step="any" min="0" name="products[0][tax_percent]" class="form-control form-control-sm tax-percent-input bg-light" value="0" readonly>
@@ -382,6 +384,7 @@
                 category_id: "{{ $prod->category_id ?? '' }}",
                 hsn: @json($prod->hsn_code ?? ''),
                 unit: @json($prod->unit ?? ''),
+                stock: {{ (int)($prod->stock_quantity ?? 0) }},
                 price: {{ (float)($prod->selling_price ?? 0) }},
                 tax: {{ (float)($prod->tax_percent ?? 0) }}
             },
@@ -435,7 +438,7 @@
                     const optData = this.options[value];
                     syncSelectOption(catSelect, value, optData ? optData.text : value);
                     if (row) {
-                        filterProductsInRow(row);
+                        filterProductsInRow(row, Boolean(value));
                     }
                 }
             });
@@ -500,29 +503,52 @@
                     const prodObj = productsMap[value];
                     syncSelectOption(prodSelect, value, prodObj ? prodObj.text : value);
                     handleProductChange(row, value);
-                    if (value) {
-                        const priceInput = row.querySelector('.price-input');
-                        if (priceInput) {
-                            const priceVal = parseFloat(priceInput.value) || 0;
-                            if (priceVal <= 0) {
-                                alert('Selling Price (₹) value cannot be 0. Please enter a valid selling price.');
-                                priceInput.value = '';
-                                setTimeout(() => priceInput.focus(), 10);
-                            }
-                        }
-                    }
                 }
             });
 
-            if (initialVal) {
-                const prodObj = productsMap[initialVal];
-                syncSelectOption(prodSelect, initialVal, prodObj ? prodObj.text : initialVal);
+            // Ensure TomSelect holds structured product+brand+identifier options filtered by Category
+            ts.clear(true);
+            ts.clearOptions();
+            filteredOptions.forEach(prod => ts.addOption(prod));
+            if (initialVal && productsMap[initialVal]) {
+                ts.setValue(initialVal, true);
+                syncSelectOption(prodSelect, initialVal, productsMap[initialVal].text);
+            } else {
+                syncSelectOption(prodSelect, '', '');
             }
+            ts.refreshOptions(false);
 
             return ts;
         }
 
-        function filterProductsInRow(row) {
+        function updateRowStockHint(row, prodId) {
+            const qtyEl = row.querySelector('.qty-input');
+            const hintEl = row.querySelector('.stock-qty-hint');
+            if (!qtyEl || !hintEl) return;
+
+            if (!prodId || !productsMap[prodId]) {
+                hintEl.textContent = '';
+                hintEl.className = 'stock-qty-hint text-muted mt-1';
+                qtyEl.classList.remove('is-invalid');
+                return;
+            }
+
+            const prod = productsMap[prodId];
+            const stock = parseInt(prod.stock ?? 0, 10);
+            const enteredQty = parseInt(qtyEl.value || '0', 10);
+            const unitStr = prod.unit ? (' ' + prod.unit) : '';
+
+            hintEl.textContent = 'Available: ' + stock + unitStr;
+            if (stock <= 0 || enteredQty > stock) {
+                hintEl.className = 'stock-qty-hint text-danger fw-semibold mt-1';
+                qtyEl.classList.toggle('is-invalid', enteredQty > stock);
+            } else {
+                hintEl.className = 'stock-qty-hint text-muted mt-1';
+                qtyEl.classList.remove('is-invalid');
+            }
+        }
+
+        function filterProductsInRow(row, openOnFilter = false) {
             const catSelect = row.querySelector('.category-select');
             const prodSelect = row.querySelector('.product-select');
             if (!catSelect || !prodSelect) return;
@@ -533,41 +559,47 @@
 
             if (ts) {
                 const currentVal = ts.getValue();
-                ts.clearOptions();
+                const matchingProducts = allProducts.filter(prod => !selectedCatId || prod.category_id === selectedCatId);
+                const hasSelectedValid = Boolean(currentVal && matchingProducts.some(prod => prod.id === currentVal));
 
-                let hasSelectedValid = false;
-                allProducts.forEach(prod => {
-                    if (!selectedCatId || prod.category_id === selectedCatId) {
-                        ts.addOption(prod);
-                        if (prod.id === currentVal) {
-                            hasSelectedValid = true;
-                        }
-                    }
-                });
-
-                if (currentVal && hasSelectedValid) {
-                    ts.setValue(currentVal, true);
-                    const prodObj = productsMap[currentVal];
-                    syncSelectOption(prodSelect, currentVal, prodObj ? prodObj.text : currentVal);
-                } else {
-                    ts.setValue('', true);
+                if (!hasSelectedValid) {
+                    ts.clear(true);
                     syncSelectOption(prodSelect, '', '');
                     row.querySelector('.hsn-input').value = '';
                     row.querySelector('.unit-input').value = '';
-                    row.querySelector('.price-input').value = '';
+                    row.querySelector('.price-input').value = '1';
                     row.querySelector('.tax-percent-input').value = '0.00';
+                    updateRowStockHint(row, '');
                     calculateTotals();
                 }
+
+                ts.clearOptions();
+                matchingProducts.forEach(prod => ts.addOption(prod));
+
+                if (hasSelectedValid) {
+                    ts.setValue(currentVal, true);
+                    const prodObj = productsMap[currentVal];
+                    syncSelectOption(prodSelect, currentVal, prodObj ? prodObj.text : currentVal);
+                }
                 ts.refreshOptions(false);
+
+                if (openOnFilter && selectedCatId && !hasSelectedValid) {
+                    setTimeout(() => {
+                        ts.focus();
+                        ts.open();
+                    }, 30);
+                }
             }
         }
 
-        function handleProductChange(row, explicitVal) {
+        function handleProductChange(row, explicitVal, preserveExistingPrice = false) {
             const prodSelect = row.querySelector('.product-select');
             const ts = prodSelect ? prodSelect.tomselect : null;
             const prodId = (explicitVal !== undefined && explicitVal !== null && explicitVal !== '') 
                 ? explicitVal 
                 : (ts ? ts.getValue() : (prodSelect ? prodSelect.value : ''));
+
+            const priceInput = row.querySelector('.price-input');
 
             if (prodId && productsMap[prodId]) {
                 const prod = productsMap[prodId];
@@ -589,14 +621,23 @@
 
                 row.querySelector('.hsn-input').value = prod.hsn || '';
                 row.querySelector('.unit-input').value = prod.unit || '';
-                row.querySelector('.price-input').value = (prod.price > 0) ? prod.price.toFixed(2) : '';
+                if (priceInput) {
+                    const existingPrice = parseFloat(priceInput.value) || 0;
+                    if (!preserveExistingPrice || existingPrice <= 0) {
+                        priceInput.value = (prod.price > 0) ? prod.price.toFixed(2) : '1';
+                    }
+                }
                 row.querySelector('.tax-percent-input').value = parseFloat(prod.tax || 0).toFixed(2);
+                updateRowStockHint(row, prodId);
             } else {
                 syncSelectOption(prodSelect, '', '');
                 row.querySelector('.hsn-input').value = '';
                 row.querySelector('.unit-input').value = '';
-                row.querySelector('.price-input').value = '';
+                if (priceInput && !preserveExistingPrice) {
+                    priceInput.value = '1';
+                }
                 row.querySelector('.tax-percent-input').value = '0.00';
+                updateRowStockHint(row, '');
             }
             calculateTotals();
         }
@@ -626,9 +667,10 @@
                 </td>
                 <td>
                     <input type="number" name="products[${rowCount}][qty]" class="form-control form-control-sm qty-input" min="1" value="1" required>
+                    <div class="stock-qty-hint text-muted mt-1" style="font-size: 11px;"></div>
                 </td>
                 <td>
-                    <input type="number" min="0" step="any" name="products[${rowCount}][price]" class="form-control form-control-sm price-input" value="" placeholder="e.g. 150" required>
+                    <input type="number" min="0" step="any" name="products[${rowCount}][price]" class="form-control form-control-sm price-input" value="1" placeholder="e.g. 150" required>
                 </td>
                 <td>
                     <input type="number" step="any" min="0" name="products[${rowCount}][tax_percent]" class="form-control form-control-sm tax-percent-input bg-light" value="0" readonly>
@@ -665,10 +707,8 @@
 
             if (e.target.classList.contains('price-input')) {
                 const val = parseFloat(e.target.value);
-                if (e.target.value !== '' && (isNaN(val) || val <= 0)) {
-                    alert('Selling Price (₹) value cannot be 0. Please enter a valid selling price.');
-                    e.target.value = '';
-                    setTimeout(() => e.target.focus(), 10);
+                if (e.target.value === '' || isNaN(val) || val <= 0) {
+                    e.target.value = '1';
                     calculateTotals();
                 }
             }
@@ -694,8 +734,13 @@
         });
 
         document.getElementById('itemsContainer').addEventListener('input', function(e) {
-            if (e.target.classList.contains('qty-input') || 
-                e.target.classList.contains('price-input') || 
+            if (e.target.classList.contains('qty-input')) {
+                const row = e.target.closest('.item-row');
+                const prodSelect = row ? row.querySelector('.product-select') : null;
+                const prodId = prodSelect ? (prodSelect.tomselect ? prodSelect.tomselect.getValue() : prodSelect.value) : '';
+                updateRowStockHint(row, prodId);
+                calculateTotals();
+            } else if (e.target.classList.contains('price-input') || 
                 e.target.classList.contains('tax-percent-input')) {
                 calculateTotals();
             }
@@ -774,6 +819,15 @@
         const saleFormEl = document.getElementById('saleForm');
         if (saleFormEl) {
             saleFormEl.addEventListener('submit', function(e) {
+                const projectNameEl = document.getElementById('project_name');
+                if (projectNameEl && !projectNameEl.value.trim()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    alert('Please enter a Project Name.');
+                    projectNameEl.focus();
+                    return false;
+                }
+
                 const rows = document.querySelectorAll('.item-row');
                 for (let i = 0; i < rows.length; i++) {
                     const row = rows[i];
@@ -845,7 +899,7 @@
                 const ts = prodSelect.tomselect;
                 const val = ts ? ts.getValue() : prodSelect.value;
                 if (val) {
-                    handleProductChange(row, val);
+                    handleProductChange(row, val, true);
                 }
             }
         });

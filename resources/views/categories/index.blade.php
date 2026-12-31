@@ -5,6 +5,9 @@
 @section('page_subtitle', 'Organize product list into hierarchical categories')
 
 @section('header_actions')
+    <a href="{{ route('categories.print', request()->query()) }}" target="_blank" class="btn btn-outline-secondary rounded-pill px-3 font-outfit fw-medium me-2 no-print">
+        <i class="bi bi-printer me-1"></i> Print Report
+    </a>
     @if(!auth()->user()->isSuperAdmin())
         <button type="button" class="btn btn-primary rounded-pill px-3 font-outfit fw-medium" data-bs-toggle="modal" data-bs-target="#createCategoryModal">
             <i class="bi bi-folder-plus me-1"></i> Add Category
@@ -43,9 +46,13 @@
                         <i class="bi bi-tags fs-4"></i>
                     </div>
                     <div class="text-end">
-                        <span class="badge bg-light text-dark border rounded-pill px-3 py-1">
-                            <i class="bi bi-box-seam me-1"></i>{{ $category->products_count }} Products
-                        </span>
+                        <button type="button"
+                                class="btn btn-sm bg-light text-dark border rounded-pill px-3 py-1 fw-semibold group-products-btn"
+                                data-bs-toggle="modal"
+                                data-bs-target="#categoryProductsModal_{{ $category->id }}"
+                                title="View products in {{ $category->name }}">
+                            <i class="bi bi-box-seam me-1 text-primary"></i>{{ $category->products_count }} Products
+                        </button>
                         @if(auth()->user()->isSuperAdmin())
                             <div class="mt-1"><span class="badge bg-light text-dark border me-1">{{ $category->firm->name ?? 'N/A' }}</span></div>
                         @endif
@@ -57,8 +64,8 @@
 
                 <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center">
                     <div class="d-flex flex-column gap-1">
-                        <span class="text-muted small font-monospace">slug: {{ $category->slug }}</span>
-                        <span class="text-muted small"><i class="bi bi-calendar-event me-1"></i>Created: {{ $category->created_at ? $category->created_at->format('d-m-Y') : 'N/A' }}</span>
+                        <span class="text-dark small font-monospace" style="color: #000000 !important;">slug: {{ $category->slug }}</span>
+                        <span class="text-dark small" style="color: #000000 !important;"><i class="bi bi-calendar-event me-1"></i>Created Date: {{ $category->created_at ? $category->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}</span>
                     </div>
                     @if(!auth()->user()->isSuperAdmin())
                         <div class="btn-group align-self-end">
@@ -116,6 +123,19 @@
                 </div>
             </div>
         </div>
+
+        @include('partials.group_products_modal', [
+            'modalId' => 'categoryProductsModal_' . $category->id,
+            'groupName' => $category->name,
+            'firmName' => $category->firm->name ?? 'N/A',
+            'iconClass' => 'bi-tags',
+            'avatarClass' => 'dark-symbol-category',
+            'productsCount' => $category->products_count,
+            'products' => $category->products,
+            'relationType' => 'category',
+            'productsPageUrl' => route('products.index', array_filter(['category_id' => $category->id, 'firm_id' => auth()->user()->isSuperAdmin() ? $category->firm_id : null])),
+            'emptyMessage' => 'No products found in this category.',
+        ])
     @empty
         <div class="col-12 text-center py-5 text-muted">
             <i class="bi bi-tags fs-1 d-block mb-2 text-secondary"></i>

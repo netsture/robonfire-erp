@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'User-Wise Activity & Stock Entry Report')
-@section('page_title', 'User-Wise Stock & Entry Details Report')
+@section('title', 'User Wise Activity & Stock Entry Report')
+@section('page_title', 'User Wise Stock & Entry Details Report')
 @section('page_subtitle', 'Audit trail of purchases, sales, returns, and inventory adjustments entered by each user')
 
 @push('styles')
@@ -36,7 +36,7 @@
 <!-- Print Header Branding -->
 <div class="d-none d-print-block mb-4 text-center">
     <h3 class="fw-bold font-outfit mb-1">{{ auth()->user()->firm->name ?? 'ERP Solution' }}</h3>
-    <h5 class="text-muted font-outfit mb-0">User-Wise Stock & Entry Details Audit Report</h5>
+    <h5 class="text-muted font-outfit mb-0">User Wise Stock & Entry Details Audit Report</h5>
     @if($selectedUser)
         <h6 class="fw-bold text-dark mt-2 mb-0">User: {{ $selectedUser->name }} (Role: {{ $selectedUser->role }})</h6>
     @else
@@ -187,7 +187,8 @@
                     $order = request('sort_order', 'desc');
                 @endphp
                 <tr>
-                    <th class="ps-4">
+                    <th class="ps-4" style="width: 50px;">#</th>
+                    <th>
                         @php $nextOrder = ($sort === 'raw_date' && $order === 'asc') ? 'desc' : 'asc'; @endphp
                         <a href="{{ route('reports.user-activity', array_merge(request()->query(), ['sort_by' => 'raw_date', 'sort_order' => $nextOrder])) }}" class="text-dark text-decoration-none d-inline-flex align-items-center">
                             Date & Time
@@ -280,10 +281,15 @@
             <tbody>
                 @forelse($entriesLedger as $row)
                     <tr>
-                        <td class="ps-4">
+                        <td class="ps-4 text-dark fw-bold small" style="color: #000000 !important;">{{ $loop->iteration }}</td>
+                        <td>
                             @php $dtIst = $row['raw_date'] ? \Carbon\Carbon::parse($row['raw_date'])->timezone('Asia/Kolkata') : null; @endphp
-                            <div class="fw-semibold text-dark font-monospace small">
-                                {{ $dtIst ? $dtIst->format('d-m-Y, h:i A') : 'N/A' }}
+                            <div class="fw-semibold text-dark font-monospace small text-nowrap" style="color: #000000 !important;">
+                                @if($dtIst)
+                                    {{ $dtIst->format('d-m-Y') }}<br>{{ $dtIst->format('h:i A') }}
+                                @else
+                                    N/A
+                                @endif
                             </div>
                         </td>
                         <td>
@@ -291,13 +297,13 @@
                                 {{ $row['entry_type'] }}
                             </span>
                         </td>
-                        <td class="font-monospace">
+                        <td class="font-monospace text-dark" style="color: #000000 !important;">
                             @if($row['ref_route'])
-                                <a href="{{ $row['ref_route'] }}" class="fw-bold text-decoration-none hover-primary" target="_blank">
+                                <a href="{{ $row['ref_route'] }}" class="fw-bold text-dark text-decoration-none" style="color: #000000 !important;" target="_blank">
                                     {{ $row['ref_no'] }} <i class="bi bi-box-arrow-up-right small ms-1"></i>
                                 </a>
                             @else
-                                <span class="fw-bold text-dark">{{ $row['ref_no'] }}</span>
+                                <span class="fw-bold text-dark" style="color: #000000 !important;">{{ $row['ref_no'] }}</span>
                             @endif
                         </td>
                         <td>
@@ -375,7 +381,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="text-center py-5 text-muted">
+                        <td colspan="9" class="text-center py-5 text-muted">
                             <i class="bi bi-inbox fs-1 d-block mb-2 text-muted"></i>
                             <h6>No entry records found for the selected criteria.</h6>
                             <p class="small mb-0">Select a user or date range to view entry details.</p>
@@ -397,7 +403,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (userSelect) {
         new TomSelect('#user_id_select', {
             create: false,
-            placeholder: "Search or Select User...",
+            placeholder: "Search or Select User",
             plugins: ['dropdown_input'],
             maxOptions: null,
             onChange: function(val) {

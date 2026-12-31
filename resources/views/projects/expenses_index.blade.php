@@ -184,7 +184,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="col-12 col-md-4">
             <div class="input-group">
                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Item, Description, Project, Amount..." value="{{ request('search') }}">
+                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Project Name, Item Name, Description, Amount" value="{{ request('search') }}">
             </div>
         </div>
         <div class="col-12 col-md-3">

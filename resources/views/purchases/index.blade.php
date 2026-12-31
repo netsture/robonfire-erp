@@ -32,7 +32,7 @@
         <div class="col-12 {{ auth()->user()->isSuperAdmin() ? 'col-md-6' : 'col-md-9' }}">
             <div class="input-group">
                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Invoice No, Project Name, Supplier Name, Phone Number, Purchase Date..." value="{{ request('search') }}">
+                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Invoice No, Project Name, Supplier Name, Phone Number, Purchase Date" value="{{ request('search') }}">
             </div>
         </div>
         @if(auth()->user()->isSuperAdmin())
@@ -179,7 +179,7 @@
                         @endif
                         <td class="small text-dark font-monospace">{{ \Carbon\Carbon::parse($purchase->purchase_date)->format('d-m-Y') }}</td>
                         <td class="fw-bold text-dark">₹{{ number_format($purchase->grand_total, 2) }}</td>
-                        <td class="text-muted small">₹{{ number_format($purchase->paid_amount, 2) }}</td>
+                        <td class="text-dark small fw-semibold" style="color: #000000 !important;">₹{{ number_format($purchase->paid_amount, 2) }}</td>
                         <td>
                             @if($purchase->payment_status === 'paid')
                                 <span class="badge bg-success text-white rounded-pill px-3 py-1">PAID</span>
@@ -191,8 +191,8 @@
                                 <span class="badge bg-warning text-dark rounded-pill px-3 py-1">PENDING</span>
                             @endif
                         </td>
-                        <td class="small font-monospace">
-                            {{ $purchase->created_at ? $purchase->created_at->format('d-m-Y') : 'N/A' }}
+                        <td class="small text-dark font-monospace text-nowrap" style="color: #000000 !important;">
+                            {{ $purchase->created_at ? $purchase->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
                         </td>
                         <td class="text-end pe-4">
                             <div class="btn-group">

@@ -23,7 +23,7 @@
         <div class="col-12 {{ auth()->user()->isSuperAdmin() ? 'col-md-6' : 'col-md-9' }}">
             <div class="input-group">
                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Company Name, GST Number, Email, Phone Number, Address..." value="{{ request('search') }}">
+                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Company Name, GST Number, Email, Phone Number, Address" value="{{ request('search') }}">
             </div>
         </div>
         @if(auth()->user()->isSuperAdmin())
@@ -174,8 +174,8 @@
                                 <span class="badge bg-danger text-white rounded-pill px-3 py-1">Inactive</span>
                             @endif
                         </td>
-                        <td class="small font-monospace">
-                            {{ $supplier->created_at ? $supplier->created_at->format('d-m-Y') : 'N/A' }}
+                        <td class="small text-dark font-monospace text-nowrap" style="color: #000000 !important;">
+                            {{ $supplier->created_at ? $supplier->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
                         </td>
                         <td class="text-end pe-4">
                             <div class="btn-group">

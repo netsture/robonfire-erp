@@ -135,7 +135,7 @@
             <thead class="table-light">
                 <tr>
                     <th class="ps-4" style="width: 50px;">#</th>
-                    <th>Date & Time</th>
+                    <th><span class="d-print-none">Date & Time</span><span class="d-none d-print-inline">Date</span></th>
                     <th>Action</th>
                     <th>Product Details</th>
                     @if(auth()->user()->isSuperAdmin())
@@ -151,8 +151,14 @@
                     <tr>
                         <td class="ps-4 fw-bold text-muted">{{ $logs->firstItem() + $index }}</td>
                         <td>
-                            <div class="fw-semibold text-dark font-monospace small">
-                                {{ $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
+                            @php $dtIst = $log->created_at ? $log->created_at->copy()->timezone('Asia/Kolkata') : null; @endphp
+                            <div class="fw-semibold text-dark font-monospace small text-nowrap" style="color: #000000 !important;">
+                                @if($dtIst)
+                                    <span class="d-print-none">{{ $dtIst->format('d-m-Y') }}<br>{{ $dtIst->format('h:i A') }}</span>
+                                    <span class="d-none d-print-inline">{{ $dtIst->format('d-m-Y') }}</span>
+                                @else
+                                    N/A
+                                @endif
                             </div>
                         </td>
                         <td>

@@ -4,6 +4,29 @@
 @section('page_title', 'Product & Inventory Management')
 @section('page_subtitle', 'Master item list, prices, cost margins, and real-time stock levels')
 
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+<style>
+    .ts-control {
+        border-radius: 0.375rem !important;
+        padding: 0.45rem 0.75rem !important;
+        border-color: #dee2e6 !important;
+        background-color: #f8f9fa !important;
+        font-size: 0.9rem;
+    }
+    .ts-dropdown {
+        border-radius: 0.5rem !important;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.12) !important;
+        border: 1px solid #e2e8f0 !important;
+        z-index: 1055 !important;
+    }
+    .ts-dropdown .option {
+        padding: 0.35rem 0.75rem !important;
+        font-size: 0.875rem !important;
+    }
+</style>
+@endpush
+
 @section('header_actions')
     <a href="{{ route('products.print', request()->query()) }}" target="_blank" class="btn btn-outline-secondary rounded-pill px-3 font-outfit fw-medium me-2 no-print">
         <i class="bi bi-printer me-1"></i> Print Report
@@ -19,16 +42,20 @@
 
 <!-- Search & Filter Bar -->
 <div class="card card-custom border-0 p-3 mb-4">
-    <form method="GET" action="{{ route('products.index') }}" class="row g-2 align-items-center">
+    <form method="GET" action="{{ route('products.index') }}" class="row g-2 align-items-center" id="productsFilterForm">
         <div class="col-12 {{ auth()->user()->isSuperAdmin() ? 'col-md-2' : 'col-md-3' }}">
-            <div class="input-group">
-                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Product Name, Unique ID, HSN Code..." value="{{ request('search') }}">
-            </div>
+            <select name="product_id" id="products_filter_product_id" class="form-select bg-light">
+                <option value="">Search Product Name / HSN Code</option>
+                @foreach($filterProducts as $fp)
+                    <option value="{{ $fp->id }}" {{ request('product_id') == $fp->id ? 'selected' : '' }}>
+                        {{ $fp->name }}{{ $fp->brand ? ' ('.$fp->brand->name.')' : '' }}{{ $fp->hsn_code ? ' - HSN: '.$fp->hsn_code : '' }}{{ $fp->product_identifier ? ' ['.$fp->product_identifier.']' : '' }}
+                    </option>
+                @endforeach
+            </select>
         </div>
         @if(auth()->user()->isSuperAdmin())
         <div class="col-12 col-md-2">
-            <select name="firm_id" class="form-select bg-light">
+            <select name="firm_id" id="products_filter_firm_id" class="form-select bg-light">
                 <option value="">All Firms</option>
                 @foreach($firms as $firm)
                     <option value="{{ $firm->id }}" {{ request('firm_id') == $firm->id ? 'selected' : '' }}>{{ $firm->name }}</option>
@@ -37,7 +64,7 @@
         </div>
         @endif
         <div class="col-12 col-md-2">
-            <select name="category_id" class="form-select bg-light">
+            <select name="category_id" id="products_filter_category_id" class="form-select bg-light">
                 <option value="">All Categories</option>
                 @foreach($categories as $category)
                     @php
@@ -49,7 +76,7 @@
             </select>
         </div>
         <div class="col-12 col-md-2">
-            <select name="brand_id" class="form-select bg-light">
+            <select name="brand_id" id="products_filter_brand_id" class="form-select bg-light">
                 <option value="">All Brands</option>
                 @foreach($brands as $brand)
                     @php
@@ -305,8 +332,12 @@
                                 <span class="badge bg-danger text-white rounded-pill px-3 py-1">Inactive</span>
                             @endif
                         </td>
-                        <td class="small font-monospace">
-                            {{ $product->created_at ? $product->created_at->format('d-m-Y') : 'N/A' }}
+                        <td class="small text-dark font-monospace text-nowrap" style="color: #000000 !important;">
+                            @if($product->created_at)
+                                {{ $product->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y') }}<br>{{ $product->created_at->copy()->timezone('Asia/Kolkata')->format('h:i A') }}
+                            @else
+                                N/A
+                            @endif
                         </td>
                         <td class="text-end pe-4">
                             <div class="btn-group">
@@ -349,5 +380,267 @@
         </div>
     @endif
 </div>
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const isSuperAdmin = @json(auth()->user()->isSuperAdmin());
+
+    const rawCategories = [
+        @foreach($allCategories as $cat)
+        {
+            id: "{{ $cat->id }}",
+            name: @json($cat->name),
+            name_key: @json(mb_strtolower(trim($cat->name))),
+            firm_id: "{{ $cat->firm_id ?? '' }}"
+        },
+        @endforeach
+    ];
+
+    const rawBrands = [
+        @foreach($allBrands as $brand)
+        {
+            id: "{{ $brand->id }}",
+            name: @json($brand->name),
+            name_key: @json(mb_strtolower(trim($brand->name))),
+            firm_id: "{{ $brand->firm_id ?? '' }}"
+        },
+        @endforeach
+    ];
+
+    const allProducts = [
+        @foreach($filterProducts as $fp)
+        {
+            id: "{{ $fp->id }}",
+            name: @json($fp->name),
+            hsn: @json($fp->hsn_code ?? ''),
+            identifier: @json($fp->product_identifier ?? ''),
+            category_id: "{{ $fp->category_id ?? '' }}",
+            category_name: @json($fp->category ? $fp->category->name : ''),
+            category_name_key: @json($fp->category ? mb_strtolower(trim($fp->category->name)) : ''),
+            brand_id: "{{ $fp->brand_id ?? '' }}",
+            brand_name: @json($fp->brand ? $fp->brand->name : ''),
+            brand_name_key: @json($fp->brand ? mb_strtolower(trim($fp->brand->name)) : ''),
+            firm_id: "{{ $fp->firm_id ?? '' }}",
+            text: @json($fp->name . ($fp->brand ? ' (' . $fp->brand->name . ')' : '') . ($fp->hsn_code ? ' - HSN: ' . $fp->hsn_code : '') . ($fp->product_identifier ? ' [' . $fp->product_identifier . ']' : ''))
+        },
+        @endforeach
+    ];
+
+    const firmSelectEl = document.getElementById('products_filter_firm_id');
+    const categorySelectEl = document.getElementById('products_filter_category_id');
+    const brandSelectEl = document.getElementById('products_filter_brand_id');
+    const productSelectEl = document.getElementById('products_filter_product_id');
+
+    const emptyCategoryOption = { id: '', name: 'All Categories', name_key: '', firm_id: '' };
+    const emptyBrandOption = { id: '', name: 'All Brands', name_key: '', firm_id: '' };
+    const emptyProductOption = { id: '', name: 'All Products', hsn: '', identifier: '', category_id: '', category_name: '', category_name_key: '', brand_id: '', brand_name: '', brand_name_key: '', firm_id: '', text: 'Search Product Name / HSN Code' };
+
+    let isCascading = false;
+
+    function deduplicateByNameKey(items) {
+        const seen = new Set();
+        return items.filter(item => {
+            if (seen.has(item.name_key)) return false;
+            seen.add(item.name_key);
+            return true;
+        });
+    }
+
+    const categoryTs = categorySelectEl ? new TomSelect(categorySelectEl, {
+        valueField: 'id',
+        labelField: 'name',
+        searchField: ['name'],
+        options: [emptyCategoryOption, ...(isSuperAdmin ? deduplicateByNameKey(rawCategories) : rawCategories)],
+        items: categorySelectEl.value ? [categorySelectEl.value] : [],
+        create: false,
+        allowEmptyOption: true,
+        placeholder: 'All Categories',
+        plugins: ['dropdown_input'],
+        dropdownParent: 'body',
+        maxOptions: null,
+        closeAfterSelect: true,
+        onChange: function () {
+            if (!isCascading) {
+                applyCascadingFilters('category');
+            }
+        }
+    }) : null;
+
+    const brandTs = brandSelectEl ? new TomSelect(brandSelectEl, {
+        valueField: 'id',
+        labelField: 'name',
+        searchField: ['name'],
+        options: [emptyBrandOption, ...(isSuperAdmin ? deduplicateByNameKey(rawBrands) : rawBrands)],
+        items: brandSelectEl.value ? [brandSelectEl.value] : [],
+        create: false,
+        allowEmptyOption: true,
+        placeholder: 'All Brands',
+        plugins: ['dropdown_input'],
+        dropdownParent: 'body',
+        maxOptions: null,
+        closeAfterSelect: true,
+        onChange: function () {
+            if (!isCascading) {
+                applyCascadingFilters('brand');
+            }
+        }
+    }) : null;
+
+    const productTs = productSelectEl ? new TomSelect(productSelectEl, {
+        valueField: 'id',
+        labelField: 'text',
+        searchField: ['text', 'name', 'hsn', 'identifier', 'brand_name', 'category_name'],
+        options: [emptyProductOption, ...allProducts],
+        items: productSelectEl.value ? [productSelectEl.value] : [],
+        create: false,
+        allowEmptyOption: true,
+        placeholder: 'Search Product Name / HSN Code',
+        plugins: ['dropdown_input'],
+        dropdownParent: 'body',
+        maxOptions: null,
+        closeAfterSelect: true,
+        render: {
+            option: function (data, escape) {
+                if (!data.id) {
+                    return '<div class="py-1 px-2 text-muted">' + escape(data.text) + '</div>';
+                }
+                return '<div class="py-1 px-2 d-flex justify-content-between align-items-center gap-2">' +
+                    '<div>' +
+                        '<div class="fw-medium text-dark">' + escape(data.name) +
+                            (data.brand_name ? ' <span class="text-muted small">(' + escape(data.brand_name) + ')</span>' : '') +
+                        '</div>' +
+                        (data.category_name ? '<div class="text-muted" style="font-size: 0.72rem;">' + escape(data.category_name) + '</div>' : '') +
+                    '</div>' +
+                    '<div class="d-flex align-items-center gap-1 flex-shrink-0">' +
+                        (data.hsn ? '<span class="badge font-monospace" style="background-color: #e0e7ff; color: #3730a3; font-size: 0.72rem;">HSN: ' + escape(data.hsn) + '</span>' : '') +
+                        (data.identifier ? '<span class="badge border border-warning font-monospace" style="background-color: #fef08a; color: #713f12; font-size: 0.72rem;">' + escape(data.identifier) + '</span>' : '') +
+                    '</div>' +
+                '</div>';
+            },
+            item: function (data, escape) {
+                if (!data.id) {
+                    return '<div class="text-muted">' + escape(data.text) + '</div>';
+                }
+                return '<div class="d-flex align-items-center gap-1 text-truncate">' +
+                    '<span>' + escape(data.name) + '</span>' +
+                    (data.hsn ? '<span class="badge font-monospace ms-1" style="background-color: #e0e7ff; color: #3730a3; font-size: 0.7rem;">' + escape(data.hsn) + '</span>' : '') +
+                    '</div>';
+            }
+        }
+    }) : null;
+
+    function rebuildTomSelectOptions(ts, items, currentValue, emptyOption, matchByNameKey = false, rawList = []) {
+        if (!ts) return '';
+        ts.clearOptions();
+        if (emptyOption) {
+            ts.addOption(emptyOption);
+        }
+
+        let targetNameKey = '';
+        if (matchByNameKey && currentValue) {
+            const prevItem = rawList.find(it => it.id === currentValue);
+            targetNameKey = prevItem ? prevItem.name_key : '';
+        }
+
+        let matchedId = '';
+        items.forEach(item => {
+            ts.addOption(item);
+            if (currentValue) {
+                if (item.id === currentValue) {
+                    matchedId = item.id;
+                } else if (matchByNameKey && targetNameKey && item.name_key === targetNameKey && !matchedId) {
+                    matchedId = item.id;
+                }
+            }
+        });
+
+        if (matchedId) {
+            ts.setValue(matchedId, true);
+        } else {
+            ts.clear(true);
+        }
+        ts.refreshOptions(false);
+        return matchedId;
+    }
+
+    function applyCascadingFilters(source) {
+        isCascading = true;
+        try {
+            const selectedFirmId = firmSelectEl ? firmSelectEl.value : '';
+            let selectedCategoryId = categoryTs ? categoryTs.getValue() : '';
+            let selectedBrandId = brandTs ? brandTs.getValue() : '';
+            const selectedProductId = productTs ? productTs.getValue() : '';
+
+            // 1. Filter categories when firm changes
+            if (source === 'firm' || source === 'init') {
+                let filteredCategories = rawCategories.filter(c => !selectedFirmId || c.firm_id === selectedFirmId);
+                if (isSuperAdmin && !selectedFirmId) {
+                    filteredCategories = deduplicateByNameKey(filteredCategories);
+                }
+                selectedCategoryId = rebuildTomSelectOptions(categoryTs, filteredCategories, selectedCategoryId, emptyCategoryOption, isSuperAdmin, rawCategories);
+            }
+
+            const selectedCatObj = selectedCategoryId ? rawCategories.find(c => c.id === selectedCategoryId) : null;
+            const selectedCatNameKey = selectedCatObj ? selectedCatObj.name_key : '';
+
+            // 2. Bifurcate brands by selected firm and selected category
+            const productsInCategory = allProducts.filter(p => {
+                if (selectedFirmId && p.firm_id !== selectedFirmId) return false;
+                if (selectedCategoryId) {
+                    return (isSuperAdmin && selectedCatNameKey)
+                        ? p.category_name_key === selectedCatNameKey
+                        : p.category_id === selectedCategoryId;
+                }
+                return true;
+            });
+
+            const allowedBrandIds = new Set(productsInCategory.map(p => p.brand_id).filter(Boolean));
+            const allowedBrandNameKeys = new Set(productsInCategory.map(p => p.brand_name_key).filter(Boolean));
+
+            let filteredBrands = rawBrands.filter(b => {
+                if (selectedFirmId && b.firm_id !== selectedFirmId) return false;
+                if (selectedCategoryId) {
+                    return (isSuperAdmin && !selectedFirmId)
+                        ? allowedBrandNameKeys.has(b.name_key)
+                        : allowedBrandIds.has(b.id);
+                }
+                return true;
+            });
+            if (isSuperAdmin && !selectedFirmId) {
+                filteredBrands = deduplicateByNameKey(filteredBrands);
+            }
+            selectedBrandId = rebuildTomSelectOptions(brandTs, filteredBrands, selectedBrandId, emptyBrandOption, isSuperAdmin, rawBrands);
+
+            const selectedBrandObj = selectedBrandId ? rawBrands.find(b => b.id === selectedBrandId) : null;
+            const selectedBrandNameKey = selectedBrandObj ? selectedBrandObj.name_key : '';
+
+            // 3. Bifurcate products by selected firm, selected category, and selected brand
+            const filteredProducts = productsInCategory.filter(p => {
+                if (selectedBrandId) {
+                    return (isSuperAdmin && selectedBrandNameKey)
+                        ? p.brand_name_key === selectedBrandNameKey
+                        : p.brand_id === selectedBrandId;
+                }
+                return true;
+            });
+            rebuildTomSelectOptions(productTs, filteredProducts, selectedProductId, emptyProductOption);
+        } finally {
+            isCascading = false;
+        }
+    }
+
+    if (firmSelectEl) {
+        firmSelectEl.addEventListener('change', function () {
+            applyCascadingFilters('firm');
+        });
+    }
+
+    // Apply initial bifurcation if firm/category/brand came pre-selected in URL query
+    applyCascadingFilters('init');
+});
+</script>
+@endpush
 
 @endsection

@@ -5,68 +5,7 @@
     <title>Purchase Receipt / Invoice No - {{ $purchase->invoice_number }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <style>
-        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 2rem; background: #fff; color: #1e293b; }
-        .invoice-card { max-width: 900px; margin: 0 auto; border: 1px solid #cbd5e1; padding: 2rem; border-radius: 0.75rem; }
-        .invoice-header-bg { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); color: #fff; padding: 1.25rem 1.5rem; border-radius: 0.5rem; margin-bottom: 1.5rem; }
-        .table td, .table th { padding: 0.45rem 0.5rem; font-size: 12px; }
-        
-        @media print {
-            @page {
-                size: A4 portrait;
-                margin: 8mm 10mm;
-            }
-            *, ::after, ::before {
-                box-sizing: border-box !important;
-            }
-            .no-print { display: none !important; }
-            body { padding: 0 !important; margin: 0 !important; background: #fff !important; }
-            .invoice-card {
-                border: 1px solid #cbd5e1 !important;
-                padding: 1.25rem !important;
-                max-width: 100% !important;
-                margin: 0 !important;
-                border-radius: 0.5rem !important;
-            }
-            .row {
-                margin-left: 0 !important;
-                margin-right: 0 !important;
-            }
-            .invoice-header-bg {
-                padding: 1rem !important;
-                margin-bottom: 1rem !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-            .table {
-                margin-bottom: 1rem !important;
-                width: 100% !important;
-                border-collapse: collapse !important;
-            }
-            .table-bordered,
-            .table-bordered th,
-            .table-bordered td {
-                border: 1px solid #cbd5e1 !important;
-            }
-            .table td, .table th {
-                padding: 0.3rem 0.45rem !important;
-                font-size: 11px !important;
-            }
-            tr {
-                page-break-inside: avoid !important;
-            }
-            thead {
-                display: table-header-group;
-            }
-            .row.justify-content-end, .mt-4, .mt-5 {
-                page-break-inside: avoid !important;
-            }
-            .bg-light, .badge, .table-light {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-        }
-    </style>
+    @include('partials.transaction_print_styles')
 </head>
 <body>
     <div class="no-print text-center mb-4">
@@ -78,15 +17,15 @@
         <div class="invoice-header-bg d-flex justify-content-between align-items-center">
             <div>
                 <h3 class="fw-bold mb-0">{{ $purchase->firm->name ?? 'ERP Solution' }}</h3>
-                <span class="small opacity-75">Procurement Receipt & Invoice</span>
+                <span class="small">Procurement Receipt & Invoice</span>
             </div>
             <div class="text-end">
-                <h4 class="fw-bold mb-0 text-uppercase">Purchase Invoice</h4>
-                <span class="font-monospace opacity-75">Invoice No : {{ $purchase->invoice_number }}</span>
+                <h4 class="fw-bold mb-0">Purchase Invoice</h4>
+                <span class="font-monospace">Invoice No : {{ $purchase->invoice_number }}</span>
             </div>
         </div>
 
-        <div class="row mb-4">
+        <div class="row mb-3 tx-meta-row">
             <div class="col-6">
                 <span class="text-muted small fw-bold text-uppercase tracking-wider">SUPPLIER DETAILS</span>
                 <h5 class="fw-bold text-dark mt-2 mb-1">{{ $purchase->supplier->company_name ?? 'N/A' }}</h5>
@@ -123,20 +62,20 @@
             </div>
         </div>
 
-        <h6 class="fw-bold text-dark mb-2">Order Line Items</h6>
-        <table class="table table-bordered align-middle mb-4">
+        <h6 class="fw-bold text-dark mb-2 tx-table-heading">Order Line Items</h6>
+        <table class="table table-bordered align-middle mb-3 tx-table">
             <thead class="table-light">
                 <tr>
                     <th>Category</th>
                     <th>Product Item (Brand)</th>
-                    <th>HSN Code</th>
-                    <th>Type</th>
-                    <th class="text-center">Qty</th>
-                    <th class="text-end">Unit Cost (₹)</th>
-                    <th class="text-end">Total (₹)</th>
-                    <th class="text-center">Tax (%)</th>
-                    <th class="text-end">Tax (₹)</th>
-                    <th class="text-end">Total w/ Tax</th>
+                    <th class="text-nowrap">HSN Code</th>
+                    <th class="text-nowrap">Type</th>
+                    <th class="text-center text-nowrap">Qty</th>
+                    <th class="text-end text-nowrap">Unit Cost (₹)</th>
+                    <th class="text-end text-nowrap">Total (₹)</th>
+                    <th class="text-center text-nowrap">Tax (%)</th>
+                    <th class="text-end text-nowrap">Tax (₹)</th>
+                    <th class="text-end text-nowrap">Total w/ Tax</th>
                 </tr>
             </thead>
             <tbody>
@@ -169,7 +108,7 @@
 
         <div class="row justify-content-end">
             <div class="col-5">
-                <div class="border rounded-3 p-3 bg-light">
+                <div class="border rounded-3 p-3 bg-light tx-summary-box">
                     <div class="d-flex justify-content-between mb-1">
                         <span>Subtotal:</span>
                         <strong>₹{{ number_format($purchase->subtotal, 2) }}</strong>
@@ -204,13 +143,13 @@
         </div>
 
         @if($purchase->notes)
-            <div class="mt-4 p-3 bg-light rounded border">
+            <div class="mt-3 p-2 bg-light rounded border tx-notes">
                 <span class="text-muted small fw-bold d-block mb-1">NOTES</span>
                 <div class="small">{{ $purchase->notes }}</div>
             </div>
         @endif
 
-        <div class="mt-5 text-center text-muted small border-top pt-3">
+        <div class="mt-4 text-center text-muted small border-top pt-2 tx-footer">
             Thank you for your business! | {{ $purchase->firm->name ?? 'ERP Solution' }}
         </div>
     </div>

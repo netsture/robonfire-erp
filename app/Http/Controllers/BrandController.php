@@ -8,10 +8,13 @@ use Illuminate\Support\Str;
 
 class BrandController extends Controller
 {
-    public function index(Request $request)
+    private function buildFilteredQuery(Request $request)
     {
         $user = auth()->user();
-        $query = Brand::withCount('products')->with('firm');
+        $query = Brand::withCount('products')->with([
+            'firm',
+            'products' => fn ($q) => $q->with(['category', 'firm'])->latest(),
+        ]);
 
         if (!$user->isSuperAdmin()) {
             $query->where('firm_id', $user->firm_id);
@@ -19,10 +22,31 @@ class BrandController extends Controller
             $query->where('firm_id', $request->firm_id);
         }
 
-        $brands = $query->latest()->get();
+        return $query;
+    }
+
+    public function index(Request $request)
+    {
+        $user = auth()->user();
+        $brands = $this->buildFilteredQuery($request)->latest()->get();
         $firms = $user->isSuperAdmin() ? \App\Models\Firm::all() : collect();
 
         return view('brands.index', compact('brands', 'firms'));
+    }
+
+    public function printReport(Request $request)
+    {
+        $brands = $this->buildFilteredQuery($request)->latest()->get();
+        $totalBrands = $brands->count();
+        $withProductsCount = $brands->where('products_count', '>', 0)->count();
+        $totalProductsCount = $brands->sum('products_count');
+
+        return view('brands.print', compact(
+            'brands',
+            'totalBrands',
+            'withProductsCount',
+            'totalProductsCount'
+        ));
     }
 
     public function store(Request $request)

@@ -94,7 +94,7 @@
         <div class="col-12 {{ auth()->user()->isSuperAdmin() ? 'col-md-4' : 'col-md-5' }}">
             <div class="input-group">
                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search User, Firm, Email, Phone Number..." value="{{ request('search') }}">
+                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search User, Firm, Email, Phone Number" value="{{ request('search') }}">
             </div>
         </div>
         @if(auth()->user()->isSuperAdmin())
@@ -279,8 +279,8 @@
                                 @endif
                             @endif
                         </td>
-                        <td class="small text-muted">
-                            {{ $user->created_at->format('d-m-Y') }}
+                        <td class="small text-dark font-monospace text-nowrap" style="color: #000000 !important;">
+                            {{ $user->created_at ? $user->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}
                         </td>
                         <td class="text-end pe-4 no-print">
                             <div class="btn-group">
@@ -401,7 +401,7 @@
                         <div class="col-12 col-sm-6">
                             <div class="p-3 bg-light rounded-3 h-100">
                                 <span class="text-muted small d-block mb-1"><i class="bi bi-calendar-event text-primary me-1"></i> Joined Date</span>
-                                <span class="fw-semibold text-dark">{{ $user->created_at ? $user->created_at->format('d M Y, h:i A') : 'N/A' }}</span>
+                                <span class="fw-semibold text-dark font-monospace">{{ $user->created_at ? $user->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}</span>
                             </div>
                         </div>
                     </div>

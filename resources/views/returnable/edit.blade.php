@@ -78,10 +78,13 @@
 
                     <div class="col-12 col-md-6">
                         <label for="project_name" class="form-label fw-semibold text-dark">Project Name <span class="text-danger">*</span></label>
+                        @php
+                            $selectedProjectVal = old('project_name', $returnableMaterial->project_name ?: '__NONE__');
+                        @endphp
                         <select class="form-select @error('project_name') is-invalid @enderror" id="project_name" name="project_name" required>
-                            <option value="">Select, Search or Type Project Name</option>
+                            <option value="">Select Customer first...</option>
                             @foreach($projectNames as $proj)
-                                <option value="{{ $proj }}" {{ old('project_name', $returnableMaterial->project_name) == $proj ? 'selected' : '' }}>{{ $proj }}</option>
+                                <option value="{{ $proj }}" {{ $selectedProjectVal == $proj ? 'selected' : '' }}>{{ $proj === '__NONE__' ? 'General Sales (No Project)' : $proj }}</option>
                             @endforeach
                             @if($returnableMaterial->project_name && !$projectNames->contains($returnableMaterial->project_name))
                                 <option value="{{ $returnableMaterial->project_name }}" selected>{{ $returnableMaterial->project_name }}</option>
@@ -105,6 +108,10 @@
                     </button>
                 </div>
 
+                <div id="returnableScopeBanner" class="alert alert-info py-2 px-3 small mb-3 rounded-3" role="alert">
+                    <i class="bi bi-info-circle me-2"></i>Select a <strong>Customer Name</strong> and <strong>Project Name</strong> above to load sold products and returnable quantities.
+                </div>
+
                 <div class="table-responsive">
                     <table class="table table-bordered align-middle" id="itemsTable">
                         <thead class="table-light">
@@ -113,7 +120,7 @@
                                 <th style="min-width: 270px;">Product Item <br>(Brand) / Unique ID</th>
                                 <th style="min-width: 100px;">HSN Code</th>
                                 <th style="min-width: 60px;">Type</th>
-                                <th style="min-width: 80px;">Qty</th>
+                                <th style="min-width: 110px;">Qty</th>
                                 <th style="min-width: 110px;">Selling Price(₹)</th>
                                 <th style="min-width: 90px;">Tax (%)</th>
                                 <th style="min-width: 110px;">Total (₹)</th>
@@ -162,7 +169,10 @@
                                     </td>
                                     <td><input type="text" class="form-control form-control-sm hsn-input bg-light" readonly placeholder="HSN" value="{{ $selProd->hsn_code ?? '' }}"></td>
                                     <td><input type="text" class="form-control form-control-sm unit-input bg-light" readonly placeholder="Type" value="{{ $selProd->unit ?? '' }}"></td>
-                                    <td><input type="number" name="products[{{ $index }}][qty]" class="form-control form-control-sm qty-input" min="1" value="{{ $qty }}" required></td>
+                                    <td>
+                                        <input type="number" name="products[{{ $index }}][qty]" class="form-control form-control-sm qty-input" min="1" value="{{ $qty }}" required>
+                                        <div class="qty-limit-hint text-muted mt-1" style="font-size: 11px;"></div>
+                                    </td>
                                     <td><input type="number" step="any" min="0" name="products[{{ $index }}][price]" class="form-control form-control-sm price-input" value="{{ $price }}" placeholder="e.g. 150" required></td>
                                     <td><input type="number" step="any" min="0" name="products[{{ $index }}][tax_percent]" class="form-control form-control-sm tax-percent-input bg-light" value="{{ $taxPercent }}" readonly tabindex="-1" style="cursor: not-allowed;" placeholder="0"></td>
                                     <td><input type="text" class="form-control form-control-sm line-total bg-light fw-bold" readonly value="0.00"></td>
@@ -212,7 +222,7 @@
                 </div>
 
                 <div class="mb-4">
-                    <label for="notes" class="form-label fw-semibold text-dark">Return Order     Notes / Remarks</label>
+                    <label for="notes" class="form-label fw-semibold text-dark">Return Order Notes / Remarks</label>
                     <textarea class="form-control form-control-sm" id="notes" name="notes" rows="3" placeholder="Optional remarks...">{{ old('notes', $returnableMaterial->notes) }}</textarea>
                 </div>
 
@@ -225,452 +235,10 @@
 </form>
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    if (document.getElementById('customer_id')) {
-        new TomSelect('#customer_id', {
-            create: false,
-            placeholder: 'Select or Search Customer Name',
-            plugins: ['dropdown_input']
-        });
-    }
-
-    if (document.getElementById('project_name')) {
-        new TomSelect('#project_name', {
-            create: true,
-            createOnBlur: true,
-            placeholder: 'Select, Search or Type Project Name',
-            plugins: ['dropdown_input']
-        });
-    }
-
-    const allProducts = [
-        @foreach($products as $prod)
-        {
-            id: "{{ $prod->id }}",
-            name: @json($prod->name),
-            brand: @json($prod->brand ? $prod->brand->name : ''),
-            identifier: @json($prod->product_identifier ?? ''),
-            text: @json($prod->name . ($prod->brand ? ' (' . $prod->brand->name . ')' : '') . ($prod->product_identifier ? ' [' . $prod->product_identifier . ']' : '')),
-            category_id: "{{ $prod->category_id ?? '' }}",
-            hsn: @json($prod->hsn_code ?? ''),
-            unit: @json($prod->unit ?? ''),
-            price: {{ (float)($prod->selling_price ?? 0) }},
-            tax: {{ (float)($prod->tax_percent ?? 0) }}
-        },
-        @endforeach
-    ];
-
-    const productsMap = {};
-    allProducts.forEach(p => {
-        productsMap[p.id] = p;
-    });
-
-    let rowCount = {{ count($itemsToDisplay) }};
-    const itemsContainer = document.getElementById('itemsContainer');
-    const addRowBtn = document.getElementById('addRowBtn');
-    const categoryOptions = `@foreach($categories as $cat)<option value="{{ $cat->id }}">{{ $cat->name }}</option>@endforeach`;
-    const productsOptions = `@foreach($products as $prod)<option value="{{ $prod->id }}" data-category="{{ $prod->category_id }}" data-identifier="{{ $prod->product_identifier ?? '' }}" data-hsn="{{ $prod->hsn_code ?? '' }}" data-unit="{{ $prod->unit }}" data-price="{{ $prod->selling_price }}" data-tax="{{ $prod->tax_percent }}">{{ $prod->name }}{{ $prod->brand ? ' ('.$prod->brand->name.')' : '' }}{{ $prod->product_identifier ? ' ['.$prod->product_identifier.']' : '' }}</option>@endforeach`;
-
-    function syncSelectOption(selectEl, value, text) {
-        if (!selectEl) return;
-        let opt = selectEl.querySelector('option[value="' + value + '"]');
-        if (!opt && value) {
-            opt = document.createElement('option');
-            opt.value = value;
-            opt.textContent = text || value;
-            selectEl.appendChild(opt);
-        }
-        selectEl.value = value;
-        if (opt) {
-            opt.selected = true;
-        }
-    }
-
-    function initCategoryTomSelect(catSelect) {
-        if (!catSelect || catSelect.tomselect) return catSelect ? catSelect.tomselect : null;
-
-        const row = catSelect.closest('.item-row');
-        const initialVal = catSelect.value || '';
-
-        catSelect.required = false;
-
-        const ts = new TomSelect(catSelect, {
-            create: false,
-            placeholder: 'Search Category...',
-            plugins: ['dropdown_input'],
-            dropdownParent: 'body',
-            maxOptions: null,
-            closeAfterSelect: true,
-            sortField: {
-                field: 'text',
-                direction: 'asc'
-            },
-            onChange: function(value) {
-                const optData = this.options[value];
-                syncSelectOption(catSelect, value, optData ? optData.text : value);
-                if (row) {
-                    filterProductsInRow(row);
-                }
-            }
-        });
-
-        if (initialVal) {
-            const optData = ts.options[initialVal];
-            syncSelectOption(catSelect, initialVal, optData ? optData.text : initialVal);
-        }
-
-        return ts;
-    }
-
-    function initProductTomSelect(prodSelect) {
-        if (!prodSelect || prodSelect.tomselect) return prodSelect ? prodSelect.tomselect : null;
-
-        const row = prodSelect.closest('.item-row');
-        const catSelect = row ? row.querySelector('.category-select') : null;
-        const catTs = catSelect ? catSelect.tomselect : null;
-        const selectedCatId = catTs ? catTs.getValue() : (catSelect ? catSelect.value : '');
-        const initialVal = prodSelect.value || '';
-
-        prodSelect.required = false;
-
-        const filteredOptions = allProducts.filter(p => !selectedCatId || p.category_id === selectedCatId);
-
-        const ts = new TomSelect(prodSelect, {
-            valueField: 'id',
-            labelField: 'text',
-            searchField: ['text', 'name', 'brand', 'identifier'],
-            options: filteredOptions,
-            items: initialVal ? [initialVal] : [],
-            create: false,
-            placeholder: 'Search or Select Product...',
-            plugins: ['dropdown_input'],
-            dropdownParent: 'body',
-            maxOptions: null,
-            closeAfterSelect: true,
-            sortField: {
-                field: 'text',
-                direction: 'asc'
-            },
-            render: {
-                option: function(data, escape) {
-                    return '<div class="py-1 px-2 d-flex justify-content-between align-items-center gap-2">' +
-                        '<div>' +
-                            '<span class="fw-medium text-dark">' + escape(data.name) + '</span>' +
-                            (data.brand ? ' <span class="text-muted small">(' + escape(data.brand) + ')</span>' : '') +
-                        '</div>' +
-                        (data.identifier ? '<span class="badge text-dark fw-bold border border-warning font-monospace" style="background-color: #fef08a; color: #713f12 !important; font-size: 0.75rem;"><i class="bi bi-qr-code me-1"></i>' + escape(data.identifier) + '</span>' : '') +
-                        '</div>';
-                },
-                item: function(data, escape) {
-                    return '<div class="d-flex align-items-center gap-1 flex-wrap">' +
-                        '<span>' + escape(data.name) + '</span>' +
-                        (data.brand ? '<span class="text-muted small">(' + escape(data.brand) + ')</span>' : '') +
-                        (data.identifier ? '<span class="badge text-dark fw-bold border border-warning font-monospace py-0 px-1 ms-1" style="background-color: #fef08a; color: #713f12 !important; font-size: 0.72rem;"><i class="bi bi-qr-code me-1"></i>' + escape(data.identifier) + '</span>' : '') +
-                        '</div>';
-                }
-            },
-            onChange: function(value) {
-                const prodObj = productsMap[value];
-                syncSelectOption(prodSelect, value, prodObj ? prodObj.text : value);
-                handleProductChange(row, value, true);
-            }
-        });
-
-        if (initialVal) {
-            const prodObj = productsMap[initialVal];
-            syncSelectOption(prodSelect, initialVal, prodObj ? prodObj.text : initialVal);
-        }
-
-        return ts;
-    }
-
-    function filterProductsInRow(row) {
-        const catSelect = row.querySelector('.category-select');
-        const prodSelect = row.querySelector('.product-select');
-        if (!catSelect || !prodSelect) return;
-
-        const catTs = catSelect.tomselect;
-        const selectedCatId = catTs ? catTs.getValue() : catSelect.value;
-        const ts = prodSelect.tomselect;
-
-        if (ts) {
-            const currentVal = ts.getValue();
-            ts.clearOptions();
-
-            let hasSelectedValid = false;
-            allProducts.forEach(prod => {
-                if (!selectedCatId || prod.category_id === selectedCatId) {
-                    ts.addOption(prod);
-                    if (prod.id === currentVal) {
-                        hasSelectedValid = true;
-                    }
-                }
-            });
-
-            if (currentVal && hasSelectedValid) {
-                ts.setValue(currentVal, true);
-                const prodObj = productsMap[currentVal];
-                syncSelectOption(prodSelect, currentVal, prodObj ? prodObj.text : currentVal);
-            } else {
-                ts.setValue('', true);
-                syncSelectOption(prodSelect, '', '');
-                const hsnInput = row.querySelector('.hsn-input');
-                const unitInput = row.querySelector('.unit-input');
-                const priceInput = row.querySelector('.price-input');
-                const taxInput = row.querySelector('.tax-percent-input');
-                if (hsnInput) hsnInput.value = '';
-                if (unitInput) unitInput.value = '';
-                if (priceInput) priceInput.value = '0.00';
-                if (taxInput) taxInput.value = '0.00';
-                calculateTotals();
-            }
-            ts.refreshOptions(false);
-        }
-    }
-
-    function handleProductChange(row, explicitVal, isUserChange = true) {
-        const prodSelect = row.querySelector('.product-select');
-        const ts = prodSelect ? prodSelect.tomselect : null;
-        const prodId = (explicitVal !== undefined && explicitVal !== null && explicitVal !== '') 
-            ? explicitVal 
-            : (ts ? ts.getValue() : (prodSelect ? prodSelect.value : ''));
-
-        if (prodId && productsMap[prodId]) {
-            const prod = productsMap[prodId];
-            const catSelect = row.querySelector('.category-select');
-            const catTs = catSelect ? catSelect.tomselect : null;
-            const currentCatVal = catTs ? catTs.getValue() : (catSelect ? catSelect.value : '');
-
-            if (catSelect && prod.category_id && (!currentCatVal || isUserChange) && currentCatVal !== prod.category_id) {
-                if (catTs) {
-                    catTs.setValue(prod.category_id, true);
-                    const catOpt = catTs.options[prod.category_id];
-                    syncSelectOption(catSelect, prod.category_id, catOpt ? catOpt.text : prod.category_id);
-                } else {
-                    catSelect.value = prod.category_id;
-                }
-            }
-
-            syncSelectOption(prodSelect, prodId, prod.text);
-
-            const hsnInput = row.querySelector('.hsn-input');
-            const unitInput = row.querySelector('.unit-input');
-            if (hsnInput) hsnInput.value = prod.hsn || '';
-            if (unitInput) unitInput.value = prod.unit || '';
-
-            if (isUserChange) {
-                const priceInput = row.querySelector('.price-input');
-                const taxInput = row.querySelector('.tax-percent-input');
-                if (priceInput) priceInput.value = (parseFloat(prod.price) > 0) ? parseFloat(prod.price).toFixed(2) : '0.00';
-                if (taxInput) taxInput.value = parseFloat(prod.tax || 0).toFixed(2);
-            }
-        } else {
-            syncSelectOption(prodSelect, '', '');
-            const hsnInput = row.querySelector('.hsn-input');
-            const unitInput = row.querySelector('.unit-input');
-            if (hsnInput) hsnInput.value = '';
-            if (unitInput) unitInput.value = '';
-
-            if (isUserChange) {
-                const priceInput = row.querySelector('.price-input');
-                const taxInput = row.querySelector('.tax-percent-input');
-                if (priceInput) priceInput.value = '0.00';
-                if (taxInput) taxInput.value = '0.00';
-            }
-        }
-        calculateTotals();
-    }
-
-    if (addRowBtn) {
-        addRowBtn.addEventListener('click', function () {
-            const container = document.getElementById('itemsContainer');
-            const newRow = document.createElement('tr');
-            newRow.className = 'item-row';
-            newRow.innerHTML = `
-                <td>
-                    <select class="form-select form-select-sm category-select" required>
-                        <option value="">Select Category...</option>
-                        ${categoryOptions}
-                    </select>
-                </td>
-                <td>
-                    <select name="products[${rowCount}][id]" class="form-select form-select-sm product-select" required>
-                        <option value="">Select Product...</option>
-                        ${productsOptions}
-                    </select>
-                </td>
-                <td>
-                    <input type="text" class="form-control form-control-sm hsn-input bg-light" readonly placeholder="HSN">
-                </td>
-                <td>
-                    <input type="text" class="form-control form-control-sm unit-input bg-light" readonly placeholder="Type">
-                </td>
-                <td>
-                    <input type="number" name="products[${rowCount}][qty]" class="form-control form-control-sm qty-input" min="1" value="1" required>
-                </td>
-                <td>
-                    <input type="number" step="any" min="0" name="products[${rowCount}][price]" class="form-control form-control-sm price-input" placeholder="e.g. 150" required>
-                </td>
-                <td>
-                    <input type="number" step="any" min="0" name="products[${rowCount}][tax_percent]" class="form-control form-control-sm tax-percent-input bg-light" value="0" readonly tabindex="-1" style="cursor: not-allowed;" placeholder="0">
-                </td>
-                <td>
-                    <input type="text" class="form-control form-control-sm line-total bg-light fw-bold" readonly value="0.00">
-                </td>
-                <td>
-                    <input type="text" class="form-control form-control-sm line-total-tax bg-light fw-bold text-primary" readonly value="0.00">
-                </td>
-                <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Remove"><i class="bi bi-trash"></i></button>
-                </td>
-            `;
-            container.appendChild(newRow);
-
-            const newCatSelect = newRow.querySelector('.category-select');
-            if (newCatSelect) {
-                initCategoryTomSelect(newCatSelect);
-            }
-
-            const newProdSelect = newRow.querySelector('.product-select');
-            if (newProdSelect) {
-                initProductTomSelect(newProdSelect);
-            }
-
-            rowCount++;
-            calculateTotals();
-        });
-    }
-
-    if (itemsContainer) {
-        itemsContainer.addEventListener('click', function(e) {
-            if (e.target.closest('.remove-row-btn')) {
-                const rows = document.querySelectorAll('.item-row');
-                if (rows.length > 1) {
-                    const rowToRemove = e.target.closest('.item-row');
-                    const catSelect = rowToRemove.querySelector('.category-select');
-                    if (catSelect && catSelect.tomselect) {
-                        catSelect.tomselect.destroy();
-                    }
-                    const prodSelect = rowToRemove.querySelector('.product-select');
-                    if (prodSelect && prodSelect.tomselect) {
-                        prodSelect.tomselect.destroy();
-                    }
-                    rowToRemove.remove();
-                    calculateTotals();
-                } else {
-                    alert('Return entry must contain at least one line item.');
-                }
-            }
-        });
-
-        itemsContainer.addEventListener('input', function(e) {
-            if (e.target.classList.contains('qty-input') || 
-                e.target.classList.contains('price-input') || 
-                e.target.classList.contains('tax-percent-input')) {
-                calculateTotals();
-            }
-        });
-    }
-
-    const discountInput = document.getElementById('discount_amount');
-    const shippingInput = document.getElementById('shipping_cost');
-    const taxAmountInput = document.getElementById('tax_amount');
-
-    if (discountInput) discountInput.addEventListener('input', calculateTotals);
-    if (shippingInput) shippingInput.addEventListener('input', calculateTotals);
-    if (taxAmountInput) taxAmountInput.addEventListener('input', calculateTotals);
-
-    function calculateTotals() {
-        let subtotal = 0;
-        let calculatedTax = 0;
-
-        document.querySelectorAll('.item-row').forEach(row => {
-            const qty = parseFloat(row.querySelector('.qty-input')?.value || 0);
-            const price = parseFloat(row.querySelector('.price-input')?.value || 0);
-            const taxPercent = parseFloat(row.querySelector('.tax-percent-input')?.value || 0);
-
-            const lineTotal = qty * price;
-            const lineTax = (lineTotal * taxPercent) / 100;
-            const lineTotalWithTax = lineTotal + lineTax;
-
-            const lineTotalEl = row.querySelector('.line-total');
-            const lineTotalTaxEl = row.querySelector('.line-total-tax');
-
-            if (lineTotalEl) lineTotalEl.value = lineTotal.toFixed(2);
-            if (lineTotalTaxEl) lineTotalTaxEl.value = lineTotalWithTax.toFixed(2);
-
-            subtotal += lineTotal;
-            calculatedTax += lineTax;
-        });
-
-        const discount = parseFloat(document.getElementById('discount_amount')?.value || 0);
-        const shipping = parseFloat(document.getElementById('shipping_cost')?.value || 0);
-
-        const taxInput = document.getElementById('tax_amount');
-        if (taxInput) {
-            taxInput.value = calculatedTax.toFixed(2);
-        }
-
-        const grandTotal = Math.max(0, subtotal - discount + calculatedTax + shipping);
-
-        const subtotalEl = document.getElementById('displaySubtotal');
-        const taxEl = document.getElementById('displayTax');
-        const grandTotalEl = document.getElementById('displayGrandTotal');
-
-        if (subtotalEl) subtotalEl.innerText = '₹' + subtotal.toFixed(2);
-        if (taxEl) taxEl.innerText = '₹' + calculatedTax.toFixed(2);
-        if (grandTotalEl) grandTotalEl.innerText = '₹' + grandTotal.toFixed(2);
-    }
-
-    // Initialize TomSelect on existing rows and preserve price/tax
-    document.querySelectorAll('.item-row').forEach(row => {
-        const catSelect = row.querySelector('.category-select');
-        if (catSelect) {
-            initCategoryTomSelect(catSelect);
-        }
-        const prodSelect = row.querySelector('.product-select');
-        if (prodSelect) {
-            initProductTomSelect(prodSelect);
-            if (prodSelect.value) {
-                handleProductChange(row, prodSelect.value, false);
-            }
-        }
-    });
-
-    const returnableForm = document.getElementById('returnableForm') || document.getElementById('returnForm');
-    if (returnableForm) {
-        returnableForm.addEventListener('submit', function(e) {
-            const rows = document.querySelectorAll('.item-row');
-            for (let i = 0; i < rows.length; i++) {
-                const row = rows[i];
-                const prodSelect = row.querySelector('.product-select');
-                if (!prodSelect) continue;
-
-                const ts = prodSelect.tomselect;
-                const chosenVal = ts ? ts.getValue() : prodSelect.value;
-
-                if (!chosenVal) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    alert('Please select a Product Item for all line items.');
-                    if (ts) {
-                        ts.focus();
-                    } else {
-                        prodSelect.focus();
-                    }
-                    return false;
-                }
-
-                const prodObj = productsMap[chosenVal];
-                syncSelectOption(prodSelect, chosenVal, prodObj ? prodObj.text : chosenVal);
-            }
-        });
-    }
-
-    calculateTotals();
-});
-</script>
+    @include('partials.returnable_form_scripts', [
+        'initialRowCount' => count($itemsToDisplay),
+        'confirmLastRowAlert' => true,
+        'initialProjectValue' => $selectedProjectVal,
+    ])
 @endpush
 @endsection

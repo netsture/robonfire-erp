@@ -59,10 +59,10 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($supplier->purchases as $purchase)
+                @forelse($purchases as $purchase)
                     <tr>
-                        <td class="fw-bold text-dark">{{ $purchase->project_name }}</td>
-                        <td class="small text-muted">{{ $purchase->created_at->format('d-m-Y') }}</td>
+                        <td class="fw-bold text-dark">{{ $purchase->project_name ?? 'N/A' }}</td>
+                        <td class="small text-muted">{{ $purchase->created_at ? $purchase->created_at->format('d-m-Y') : 'N/A' }}</td>
                         <td>
                             @if($purchase->payment_status === 'paid')
                                 <span class="badge bg-success text-white rounded-pill px-3 py-1">PAID</span>
@@ -89,6 +89,11 @@
             </tbody>
         </table>
     </div>
+    @if($purchases->hasPages())
+        <div class="pt-3 mt-2 border-top">
+            {{ $purchases->links() }}
+        </div>
+    @endif
 </div>
 
 @endsection

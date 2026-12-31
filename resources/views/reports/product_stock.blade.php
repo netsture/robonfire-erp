@@ -245,10 +245,11 @@
                         $order = request('sort_order', 'desc');
                     @endphp
                     <tr>
-                        <th class="ps-4">
+                        <th class="ps-4" style="width: 50px;">#</th>
+                        <th>
                             @php $nextOrder = ($sort === 'raw_date' && $order === 'asc') ? 'desc' : 'asc'; @endphp
                             <a href="{{ route('reports.product-stock', array_merge(request()->query(), ['sort_by' => 'raw_date', 'sort_order' => $nextOrder])) }}" class="text-dark text-decoration-none d-inline-flex align-items-center">
-                                Date
+                                Date/Time
                                 @if($sort === 'raw_date')
                                     <i class="bi bi-arrow-{{ $order === 'asc' ? 'up' : 'down' }} ms-1"></i>
                                 @else
@@ -328,21 +329,29 @@
                 <tbody>
                     @forelse($movementHistory as $row)
                         <tr>
-                            <td class="ps-4 small font-monospace fw-medium text-dark">
-                                {{ \Carbon\Carbon::parse($row['raw_date'])->format('d-m-Y') }}
+                            <td class="ps-4 text-dark fw-bold small" style="color: #000000 !important;">{{ $loop->iteration }}</td>
+                            <td>
+                                @php $dtIst = $row['raw_date'] ? \Carbon\Carbon::parse($row['raw_date'])->timezone('Asia/Kolkata') : null; @endphp
+                                <div class="small font-monospace fw-semibold text-dark text-nowrap" style="color: #000000 !important;">
+                                    @if($dtIst)
+                                        {{ $dtIst->format('d-m-Y') }}<br>{{ $dtIst->format('h:i A') }}
+                                    @else
+                                        N/A
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 <span class="badge {{ $row['badge_class'] }} rounded-pill px-3 py-1 fw-semibold">
                                     {{ $row['type'] }}
                                 </span>
                             </td>
-                            <td class="font-monospace">
+                            <td class="font-monospace text-dark" style="color: #000000 !important;">
                                 @if($row['ref_route'])
-                                    <a href="{{ $row['ref_route'] }}" class="fw-bold text-decoration-none hover-primary" target="_blank">
+                                    <a href="{{ $row['ref_route'] }}" class="fw-bold text-dark text-decoration-none" style="color: #000000 !important;" target="_blank">
                                         {{ $row['ref_no'] }} <i class="bi bi-box-arrow-up-right small ms-1"></i>
                                     </a>
                                 @else
-                                    <span class="fw-bold text-dark">{{ $row['ref_no'] }}</span>
+                                    <span class="fw-bold text-dark" style="color: #000000 !important;">{{ $row['ref_no'] }}</span>
                                 @endif
                             </td>
                             <td>
@@ -401,7 +410,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center py-4 text-muted">
+                            <td colspan="9" class="text-center py-4 text-muted">
                                 <i class="bi bi-inbox fs-3 d-block mb-1 text-secondary opacity-50"></i>
                                 No stock movement entries found for this product.
                             </td>

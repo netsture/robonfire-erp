@@ -24,11 +24,13 @@
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     @if($sale->payment_status === 'paid')
-                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-4 py-2 fs-6">PAID</span>
+                        <span class="badge bg-success text-white rounded-pill px-4 py-2 fs-6">PAID</span>
                     @elseif($sale->payment_status === 'unpaid')
-                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-4 py-2 fs-6">UNPAID</span>
+                        <span class="badge bg-danger text-white rounded-pill px-4 py-2 fs-6">UNPAID</span>
+                    @elseif($sale->payment_status === 'partial')
+                        <span class="badge bg-primary text-white rounded-pill px-4 py-2 fs-6">PARTIAL</span>
                     @else
-                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-4 py-2 fs-6">PENDING</span>
+                        <span class="badge bg-warning text-dark rounded-pill px-4 py-2 fs-6">PENDING</span>
                     @endif
                 </div>
             </div>

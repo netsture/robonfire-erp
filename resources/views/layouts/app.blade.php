@@ -365,6 +365,16 @@
             max-height: 1rem !important;
             display: inline-block !important;
         }
+        .group-products-btn {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .group-products-btn:hover {
+            background-color: #eef2ff !important;
+            border-color: #6366f1 !important;
+            color: #4338ca !important;
+            transform: translateY(-1px);
+        }
     </style>
     @stack('styles')
 </head>

@@ -32,7 +32,7 @@
         <div class="col-12 {{ auth()->user()->isSuperAdmin() ? 'col-md-6' : 'col-md-9' }}">
             <div class="input-group">
                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Challan No, Project Name, Customer Name, Phone Number, Sale Date..." value="{{ request('search') }}">
+                <input type="text" name="search" class="form-control border-start-0 bg-light" placeholder="Search Challan No, Project Name, Customer Name, Phone Number, Challan Date" value="{{ request('search') }}">
             </div>
         </div>
         @if(auth()->user()->isSuperAdmin())
@@ -193,7 +193,7 @@
                             @endif
                         </td>
                         <td class="fw-bold text-dark">₹{{ number_format($sale->grand_total, 2) }}</td>
-                        <td class="text-muted small">₹{{ number_format($sale->paid_amount, 2) }}</td>
+                        <td class="text-dark small fw-semibold" style="color: #000000 !important;">₹{{ number_format($sale->paid_amount, 2) }}</td>
                         <td>
                             @if($sale->payment_status === 'paid')
                                 <span class="badge bg-success text-white rounded-pill px-3 py-1">PAID</span>
@@ -205,7 +205,7 @@
                                 <span class="badge bg-warning text-dark rounded-pill px-3 py-1">PENDING</span>
                             @endif
                         </td>
-                        <td class="small text-muted font-monospace">{{ $sale->created_at ? $sale->created_at->format('d-m-Y') : 'N/A' }}</td>
+                        <td class="small text-dark font-monospace text-nowrap" style="color: #000000 !important;">{{ $sale->created_at ? $sale->created_at->copy()->timezone('Asia/Kolkata')->format('d-m-Y, h:i A') : 'N/A' }}</td>
                         <td class="text-end pe-4">
                             <div class="btn-group">
                                 @if(auth()->user()->isAdmin() && !auth()->user()->isSuperAdmin())

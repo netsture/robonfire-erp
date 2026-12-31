@@ -82,7 +82,7 @@
             <label class="form-label small fw-semibold text-muted mb-1">Search Invoice No / Project / Supplier</label>
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
-                <input type="text" name="search" class="form-control" placeholder="Search invoice, project, supplier..." value="{{ request('search') }}">
+                <input type="text" name="search" class="form-control" placeholder="Search invoice, project, supplier" value="{{ request('search') }}">
             </div>
         </div>
 
@@ -161,12 +161,12 @@
                         $balanceDue = $purchase->grand_total - $purchase->paid_amount;
                     @endphp
                     <tr>
-                        <td class="ps-4 text-muted small">{{ ($purchases->currentPage() - 1) * $purchases->perPage() + $idx + 1 }}</td>
+                        <td class="ps-4 text-dark fw-bold small" style="color: #000000 !important;">{{ ($purchases->currentPage() - 1) * $purchases->perPage() + $idx + 1 }}</td>
                         @if(auth()->user()->isSuperAdmin())
                             <td><span class="badge bg-dark-subtle text-dark border">{{ $purchase->firm->name ?? 'N/A' }}</span></td>
                         @endif
-                        <td class="fw-bold font-monospace text-primary">#{{ $purchase->invoice_number }}</td>
-                        <td class="small text-muted font-monospace">{{ \Carbon\Carbon::parse($purchase->purchase_date)->format('d-m-Y') }}</td>
+                        <td class="fw-bold font-monospace text-dark" style="color: #000000 !important;">#{{ $purchase->invoice_number }}</td>
+                        <td class="small text-dark font-monospace" style="color: #000000 !important;">{{ \Carbon\Carbon::parse($purchase->purchase_date)->format('d-m-Y') }}</td>
                         <td class="fw-semibold text-dark">{{ $purchase->supplier->company_name ?? 'N/A' }}</td>
                         <td>
                             @if($purchase->project_name)

@@ -168,6 +168,7 @@ class PurchaseController extends Controller
             ? trim($validated['project_name'])
             : null;
         $this->ensureOptionalProjectNameSchema('purchases');
+        $this->ensureValidProductForeignKey('purchase_items');
 
         try {
             DB::transaction(function () use ($validated, $firmId, $user, $projectName, &$purchase) {
@@ -393,6 +394,7 @@ class PurchaseController extends Controller
             ? trim($validated['project_name'])
             : null;
         $this->ensureOptionalProjectNameSchema('purchases');
+        $this->ensureValidProductForeignKey('purchase_items');
 
         $purchase->loadMissing(['supplier', 'items.product']);
         $before = [

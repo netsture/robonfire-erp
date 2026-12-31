@@ -58,9 +58,12 @@
 </div>
 
 <!-- Filter Bar -->
+@php
+    $isSuperAdminWithFirms = auth()->user()->isSuperAdmin() && count($firms) > 0;
+@endphp
 <div class="card card-custom border-0 p-3 mb-4 no-print">
     <form method="GET" action="{{ route('reports.return-products') }}" class="row g-2 align-items-end">
-        @if(auth()->user()->isSuperAdmin() && count($firms) > 0)
+        @if($isSuperAdminWithFirms)
             <div class="col-12 col-md-2">
                 <label class="form-label small fw-semibold text-muted mb-1">Firm</label>
                 <select name="firm_id" class="form-select form-select-sm">
@@ -72,16 +75,16 @@
             </div>
         @endif
 
-        <div class="col-12 col-md-3">
-            <label class="form-label small fw-semibold text-muted mb-1">Search Return No / Customer Name / Project Name</label>
+        <div class="col-12 {{ $isSuperAdminWithFirms ? 'col-md-2' : 'col-md-3' }}">
+            <label class="form-label small fw-semibold text-muted mb-1 text-truncate d-block" title="Search Return No / Customer Name / Project Name">Search Return No / Customer Name / Project Name</label>
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
-                <input type="text" name="search" class="form-control" placeholder="Search..." value="{{ request('search') }}">
+                <input type="text" name="search" class="form-control" placeholder="Search Return No, Customer Name, Project Name" value="{{ request('search') }}">
             </div>
         </div>
 
         <div class="col-12 col-md-2">
-            <label class="form-label small fw-semibold text-muted mb-1">Start Date (dd-mm-yyyy)</label>
+            <label class="form-label small fw-semibold text-muted mb-1 text-truncate d-block">Start Date (dd-mm-yyyy)</label>
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-light"><i class="bi bi-calendar3"></i></span>
                 <input type="text" name="start_date" class="form-control form-control-sm datepicker-ddmmyyyy" placeholder="dd-mm-yyyy" value="{{ request('start_date') ? (\Carbon\Carbon::canBeCreatedFromFormat(request('start_date'), 'd-m-Y') ? request('start_date') : \Carbon\Carbon::parse(request('start_date'))->format('d-m-Y')) : '' }}" autocomplete="off">
@@ -89,15 +92,15 @@
         </div>
 
         <div class="col-12 col-md-2">
-            <label class="form-label small fw-semibold text-muted mb-1">End Date (dd-mm-yyyy)</label>
+            <label class="form-label small fw-semibold text-muted mb-1 text-truncate d-block">End Date (dd-mm-yyyy)</label>
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-light"><i class="bi bi-calendar3"></i></span>
                 <input type="text" name="end_date" class="form-control form-control-sm datepicker-ddmmyyyy" placeholder="dd-mm-yyyy" value="{{ request('end_date') ? (\Carbon\Carbon::canBeCreatedFromFormat(request('end_date'), 'd-m-Y') ? request('end_date') : \Carbon\Carbon::parse(request('end_date'))->format('d-m-Y')) : '' }}" autocomplete="off">
             </div>
         </div>
 
-        <div class="col-12 col-md-3">
-            <label class="form-label small fw-semibold text-muted mb-1">Search Customer Name</label>
+        <div class="col-12 {{ $isSuperAdminWithFirms ? 'col-md-2' : 'col-md-3' }}">
+            <label class="form-label small fw-semibold text-muted mb-1 text-truncate d-block">Search Customer Name</label>
             <select name="customer_id" class="form-select form-select-sm">
                 <option value="">All Customers</option>
                 @foreach($customers as $cust)
@@ -106,9 +109,9 @@
             </select>
         </div>
 
-        <div class="col-12 d-flex justify-content-end gap-2 mt-3">
-            <button type="submit" class="btn btn-dark btn-sm px-4 rounded-3"><i class="bi bi-filter me-1"></i> Apply Filters</button>
-            <a href="{{ route('reports.return-products') }}" class="btn btn-light border btn-sm px-3 rounded-3">Reset</a>
+        <div class="col-12 col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-dark btn-sm w-100 rounded-3 text-nowrap"><i class="bi bi-filter me-1"></i> Filters</button>
+            <a href="{{ route('reports.return-products') }}" class="btn btn-light border btn-sm px-2 rounded-3" title="Reset Filters"><i class="bi bi-arrow-counterclockwise"></i></a>
         </div>
     </form>
 </div>
@@ -139,7 +142,7 @@
             <tbody>
                 @forelse($returns as $idx => $ret)
                     <tr>
-                        <td class="ps-4 text-muted small">{{ ($returns->currentPage() - 1) * $returns->perPage() + $idx + 1 }}</td>
+                        <td class="ps-4 text-dark fw-bold small" style="color: #000000 !important;">{{ ($returns->currentPage() - 1) * $returns->perPage() + $idx + 1 }}</td>
                         @if(auth()->user()->isSuperAdmin())
                             <td>
                                 <span class="badge bg-light text-dark border">{{ $ret->firm->name ?? 'N/A' }}</span>
@@ -148,7 +151,7 @@
                         <td>
                             <div class="fw-bold font-monospace text-dark">#{{ $ret->return_number }}</div>
                         </td>
-                        <td class="small text-muted font-monospace">{{ \Carbon\Carbon::parse($ret->return_date)->format('d-m-Y') }}</td>
+                        <td class="small text-dark font-monospace" style="color: #000000 !important;">{{ \Carbon\Carbon::parse($ret->return_date)->format('d-m-Y') }}</td>
                         <td>
                             <div class="fw-semibold text-dark">{{ $ret->customer->company_name ?? 'N/A' }}</div>
                         </td>                                               

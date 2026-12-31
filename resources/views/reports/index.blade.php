@@ -73,7 +73,7 @@
             <div class="rounded-circle dark-symbol-avatar shadow-sm mb-3" style="width: 52px; height: 52px; background: rgba(15, 23, 42, 0.4) !important; border: 1px solid rgba(255,255,255,0.2) !important; color: #ffffff !important;">
                 <i class="bi bi-person-lines-fill fs-4"></i>
             </div>
-            <h5 class="fw-bold font-outfit text-white mb-1" style="color: #ffffff !important;">User-Wise Entry Report</h5>
+            <h5 class="fw-bold font-outfit text-white mb-1" style="color: #ffffff !important;">User Wise Entry Report</h5>
             <p class="text-white small mb-3" style="color: #ffffff !important; opacity: 0.95;">Track sales, purchases, and returns entered by each individual staff member.</p>
             <a href="{{ route('reports.user-activity') }}" class="btn btn-white rounded-pill w-100 mt-auto fw-bold shadow-sm" target="_blank" style="background-color: #ffffff; color: #3730a3 !important;">View User Entries</a>
         </div>
