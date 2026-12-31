@@ -439,7 +439,7 @@
             <div class="sidebar-heading">Transactions</div>
             <a href="{{ route('purchases.index') }}" class="nav-link-custom {{ request()->routeIs('purchases*') ? 'active' : '' }}">
                 <i class="bi bi-cart-plus-fill"></i>
-                <span>Purchases</span>
+                <span>Purchases Orders</span>
             </a>
             <a href="{{ route('sales.index') }}" class="nav-link-custom {{ request()->routeIs('sales*') ? 'active' : '' }}">
                 <i class="bi bi-bag-check-fill"></i>
@@ -447,7 +447,7 @@
             </a>
             <a href="{{ route('returnable.index') }}" class="nav-link-custom {{ request()->routeIs('returnable*') ? 'active' : '' }}">
                 <i class="bi bi-box-arrow-in-left"></i>
-                <span>Returnable Entry</span>
+                <span>Returnable Orders</span>
             </a>
 
             <div class="sidebar-heading">Administration</div>
@@ -473,7 +473,7 @@
             </a>
             <a href="{{ route('projects.expenses.index') }}" class="nav-link-custom {{ request()->routeIs('projects.expenses*') ? 'active' : '' }}">
                 <i class="bi bi-receipt-cutoff"></i>
-                <span>Project Expense</span>
+                <span>Project Expense Entry</span>
             </a>
 
             @if(auth()->user()->isAdmin() || auth()->user()->isSuperAdmin())
