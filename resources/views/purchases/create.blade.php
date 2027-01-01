@@ -45,7 +45,19 @@
 @section('content')
 <form action="{{ route('purchases.store') }}" method="POST" id="purchaseForm">
     @csrf
-    
+
+    @if($errors->any())
+        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-3 mb-3" role="alert">
+            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-octagon-fill me-1"></i> Please fix the following error(s):</div>
+            <ul class="mb-0 small ps-3">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
     <div class="row g-3">
         <!-- Main Form Column -->
         <div class="col-12 col-xl-9 col-lg-8">
@@ -280,7 +292,7 @@
                     <textarea class="form-control form-control-sm" id="notes" name="notes" rows="2" placeholder="Optional Notes...">{{ old('notes') }}</textarea>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100 py-2 font-outfit fw-semibold mt-2">
+                <button type="submit" id="submitPurchaseBtn" class="btn btn-primary w-100 py-2 font-outfit fw-semibold mt-2">
                     <i class="bi bi-check-circle me-1"></i> Submit Purchase Order
                 </button>
             </div>
@@ -353,7 +365,9 @@
 <script>
     let supplierSelect;
     document.addEventListener('DOMContentLoaded', function () {
-        if (document.getElementById('supplier_id')) {
+        const supplierEl = document.getElementById('supplier_id');
+        if (supplierEl) {
+            supplierEl.required = false;
             supplierSelect = new TomSelect('#supplier_id', {
                 create: false,
                 placeholder: 'Search or Select Supplier',
@@ -771,8 +785,59 @@
         }
 
         const purchaseFormEl = document.getElementById('purchaseForm');
+        const submitPurchaseBtn = document.getElementById('submitPurchaseBtn');
+        let isSubmittingPurchase = false;
+
+        window.addEventListener('pageshow', function(event) {
+            if (event.persisted && submitPurchaseBtn) {
+                isSubmittingPurchase = false;
+                submitPurchaseBtn.disabled = false;
+                submitPurchaseBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Submit Purchase Order';
+            }
+        });
+
         if (purchaseFormEl) {
             purchaseFormEl.addEventListener('submit', function(e) {
+                if (isSubmittingPurchase) {
+                    e.preventDefault();
+                    return false;
+                }
+
+                const supplierSelectEl = document.getElementById('supplier_id');
+                const chosenSupplier = supplierSelect ? supplierSelect.getValue() : (supplierSelectEl ? supplierSelectEl.value : '');
+                if (!chosenSupplier) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    alert('Please select a Supplier Name.');
+                    if (supplierSelect) {
+                        supplierSelect.focus();
+                    } else if (supplierSelectEl) {
+                        supplierSelectEl.focus();
+                    }
+                    return false;
+                }
+
+                const invoiceInputEl = document.getElementById('invoice_number');
+                if (invoiceInputEl) {
+                    invoiceInputEl.value = invoiceInputEl.value.trim();
+                    if (!invoiceInputEl.value) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        alert('Please enter an Invoice No.');
+                        invoiceInputEl.focus();
+                        return false;
+                    }
+                }
+
+                const purchaseDateEl = document.getElementById('purchase_date');
+                if (purchaseDateEl && !purchaseDateEl.value) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    alert('Please select a Purchase Date.');
+                    purchaseDateEl.focus();
+                    return false;
+                }
+
                 const rows = document.querySelectorAll('.item-row');
                 for (let i = 0; i < rows.length; i++) {
                     const row = rows[i];
@@ -825,6 +890,12 @@
                         paidInput.focus();
                         return false;
                     }
+                }
+
+                isSubmittingPurchase = true;
+                if (submitPurchaseBtn) {
+                    submitPurchaseBtn.disabled = true;
+                    submitPurchaseBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Submitting...';
                 }
             });
         }

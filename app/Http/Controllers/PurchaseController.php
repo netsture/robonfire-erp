@@ -155,12 +155,18 @@ class PurchaseController extends Controller
             'products.*.cost.required' => 'Unit Cost (₹) is required for all product items.',
         ]);
 
-        if (empty($validated['invoice_number'])) {
+        $invoiceNumber = trim((string) ($validated['invoice_number'] ?? ''));
+        if ($invoiceNumber === '') {
             $validated['invoice_number'] = $this->generateNextInvoiceNumber($firmId);
         } else {
-            $existsInv = Purchase::where('firm_id', $firmId)->where('invoice_number', $validated['invoice_number'])->exists();
+            $validated['invoice_number'] = $invoiceNumber;
+            $existsInv = Purchase::where('firm_id', $firmId)
+                ->where('invoice_number', $invoiceNumber)
+                ->exists();
             if ($existsInv) {
-                $validated['invoice_number'] = $this->generateNextInvoiceNumber($firmId);
+                return back()->withErrors([
+                    'invoice_number' => 'Invoice number already exists for this firm.'
+                ])->withInput();
             }
         }
 
